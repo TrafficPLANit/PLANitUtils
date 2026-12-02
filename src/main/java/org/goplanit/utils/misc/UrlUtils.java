@@ -201,5 +201,20 @@ public class UrlUtils {
       LOGGER.warning(String.format("Unable to convert URL %s to local path", url!=null ? url.toString() : ""));
     }
     return localPath;
-  }    
+  }
+
+  /**
+   * Converts to a local path, as {@link #asLocalPath(URL)} does, refusing a URL that is no local file or folder, such as
+   * {@code asLocalPathOrThrow(inputSource, "Zones are read from a local file only, not from %s")}
+   *
+   * @param url to convert to path
+   * @param messageFormat of the refusal, with {@code %s} for the URL
+   * @return the path
+   * @throws PlanItRunTimeException when the URL is no local file or folder
+   */
+  public static Path asLocalPathOrThrow(URL url, String messageFormat) {
+    var localPath = asLocalPath(url);
+    PlanItRunTimeException.throwIfNull(localPath, messageFormat, url);
+    return localPath;
+  }
 }

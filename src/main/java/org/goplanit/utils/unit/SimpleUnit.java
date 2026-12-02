@@ -71,7 +71,15 @@ public abstract class SimpleUnit implements Unit {
       return false;
     }      
     SimpleUnit unit = (SimpleUnit) o;
-    return unit.unitType.equals(this.unitType);     
-  }  
+    return unit.unitType.equals(this.unitType);
+  }
+
+  /**
+   * {@inheritDoc}
+   */
+  @Override
+  public int hashCode() {
+    return unitType.hashCode();
+  }
 }
 

@@ -1,16 +1,21 @@
 package org.goplanit.utils;
 
+import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.misc.UriUtils;
+import org.goplanit.utils.misc.UrlUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.MalformedURLException;
 import java.net.URI;
+import java.net.URL;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 /**
- * Tests of {@link UriUtils}
+ * Tests of {@link UriUtils}, and of {@link UrlUtils} turning a URL into a local path
  *
  * @author markr
  */
@@ -47,5 +52,14 @@ public class UriUtilsTest {
   public void testRelativePathWithoutFolder() {
     assertEquals(Path.of("").toAbsolutePath().resolve("data/x.pbf").toUri(),
         UriUtils.fromUriOrPath("data/x.pbf"));
+  }
+
+  /** A URL of a local file gives its path, and a URL of no local file is refused */
+  @Test
+  public void testUrlAsLocalPathOrThrow() throws MalformedURLException {
+    var file = tempDir.resolve("x.tntp");
+    assertEquals(file, UrlUtils.asLocalPathOrThrow(file.toUri().toURL(), "File %s is not local"));
+    assertThrows(PlanItRunTimeException.class,
+        () -> UrlUtils.asLocalPathOrThrow(new URL("https://example.org/x.tntp"), "File %s is not local"));
   }
 }
