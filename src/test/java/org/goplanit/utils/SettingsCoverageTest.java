@@ -142,6 +142,39 @@ public class SettingsCoverageTest {
     }
   }
 
+  /** A base of settings holding settings internally, declaring the method setting their output folder */
+  public abstract static class TestHolderBaseSettings {
+
+    /** @return the settings held, which the class extending this one holds */
+    protected abstract TestNestedSettings getHeld();
+
+    /** @param outputDirectory the folder of the settings held */
+    @DelegatedToSyncedInternalSettingsKeys("outputDirectory")
+    public void setOutputDirectory(String outputDirectory) {
+      getHeld().setOutputDirectory(outputDirectory);
+    }
+  }
+
+  /** Settings holding settings internally, made from the file a key names, their folder set by the base's method */
+  public static final class TestHolderExtendingBaseSettings extends TestHolderBaseSettings {
+
+    /** the settings held */
+    private final TestNestedSettings nested = new TestNestedSettings();
+
+    /** {@inheritDoc} */
+    @Override
+    protected TestNestedSettings getHeld() {
+      return nested;
+    }
+
+    /** @return the settings held */
+    @SettingsFileReference(key = "nested", level = SettingsKeyLevel.STANDARD,
+        description = "The file of the nested settings")
+    public TestNestedSettings getNested() {
+      return nested;
+    }
+  }
+
   /** Settings marking a method as delegated to settings held internally, while holding none */
   public static final class TestHolderOfNothingSettings {
 
@@ -404,6 +437,17 @@ public class SettingsCoverageTest {
     assertEquals(
         List.of("TestHolderOfNothingSettings#setOutputDirectory(String)", "TestHolderSettings#setCountry(String)"),
         coverage.findUnknownCoveringKeys());
+  }
+
+  /**
+   * A method delegated to the keys of settings held internally, declared on a base that holds none, is covered when
+   * the class checked, which extends the base, holds settings that take the key
+   */
+  @Test
+  public void delegatedMethodOfABaseCheckedOnTheClassExtendingIt() {
+    var coverage = SettingsCoverage.of(TestHolderExtendingBaseSettings.class);
+    assertEquals(List.of(), coverage.findUnmarkedMethodsChangingSettings());
+    assertEquals(List.of(), coverage.findUnknownCoveringKeys());
   }
 
   /**

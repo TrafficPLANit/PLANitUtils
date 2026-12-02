@@ -269,21 +269,24 @@ public final class SettingsCoverage {
   }
 
   /**
-   * Verify whether the keys a method is covered by, or delegated to, all exist: on its class, or on every settings its
-   * class holds internally
+   * Verify whether the keys a method of a settings class is covered by, or delegated to, all exist: on that class, or
+   * on every settings that class holds internally. It is the class checked that is asked, not the class declaring the
+   * method, so a method written once on a base class, which holds no settings itself, is checked against each class
+   * extending it
    *
+   * @param settingsClass whose method it is
    * @param method to check
    * @return true when every key it names exists, or it names none
    */
-  private static boolean namesOnlyKnownKeys(Method method) {
+  private static boolean namesOnlyKnownKeys(Class<?> settingsClass, Method method) {
     var covered = method.getAnnotation(CoveredBySettingsKey.class);
     if (covered != null && !Arrays.stream(covered.value())
-        .allMatch(keyPath -> namesKeyOrSection(method.getDeclaringClass(), keyPath))) {
+        .allMatch(keyPath -> namesKeyOrSection(settingsClass, keyPath))) {
       return false;
     }
     var delegated = method.getAnnotation(DelegatedToSyncedInternalSettingsKeys.class);
     return delegated == null || Arrays.stream(delegated.value())
-        .allMatch(key -> takenByEverySettingsHeld(method.getDeclaringClass(), key));
+        .allMatch(key -> takenByEverySettingsHeld(settingsClass, key));
   }
 
   /**
@@ -468,7 +471,12 @@ public final class SettingsCoverage {
    * @return the methods, by class and name, sorted
    */
   public List<String> findUnknownCoveringKeys() {
-    return findPlanitMethods().stream().filter(method -> !namesOnlyKnownKeys(method))
-        .map(SettingsCoverage::nameOf).sorted().collect(Collectors.toList());
+    return settingsClasses.stream()
+        .flatMap(settingsClass -> Arrays.stream(settingsClass.getMethods())
+            .filter(method -> isPlanitMethod(method) && !namesOnlyKnownKeys(settingsClass, method)))
+        .map(SettingsCoverage::nameOf)
+        .distinct()
+        .sorted()
+        .collect(Collectors.toList());
   }
 }
