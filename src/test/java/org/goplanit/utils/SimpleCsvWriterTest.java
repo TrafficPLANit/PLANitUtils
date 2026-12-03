@@ -108,6 +108,8 @@ public class SimpleCsvWriterTest {
   public void writeWholeFileInOneCallTest() throws IOException {
     var file = tempDir.resolve("oneshot.csv");
 
+    /* by default a value is enclosed in double quotes where needed, as the second row's reason is */
+    assertTrue(SimpleCsvWriter.DEFAULT_ENCLOSE_VALUES_IF_NEEDED);
     SimpleCsvWriter.write(
         file,
         List.of("id", "reason", "count"),
@@ -124,7 +126,7 @@ public class SimpleCsvWriterTest {
   }
 
   @Test
-  public void writeWholeFileWithoutEscapingTest() throws IOException {
+  public void writeWholeFileWithoutEnclosingValuesTest() throws IOException {
     var file = tempDir.resolve("oneshot_raw.csv");
 
     SimpleCsvWriter.write(

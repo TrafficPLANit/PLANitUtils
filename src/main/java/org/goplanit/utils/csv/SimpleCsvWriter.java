@@ -16,9 +16,10 @@ import java.util.Objects;
  * Simple CSV writer counterpart to {@link SimpleCsvParser}, writing a header row followed by any number of content
  * rows.
  * <p>
- * Values are quoted only when they contain the separator, a quote, or a line break, with embedded quotes doubled. An
- * unquoted value containing a separator would silently shift every later column of that row, a fault that only shows
- * when the file is read back long after the run that wrote it.
+ * Values are enclosed in double quotes only when they contain the separator, a double quote, or a line break, each
+ * double quote inside escaped by another double quote ({@link CsvUtils}). A value not enclosed that contains a
+ * separator would silently shift every later column of that row, a fault that only shows when the file is read back
+ * long after the run that wrote it.
  * </p>
  * <p>
  * When the content is available in full, {@link #write(Path, List, Collection)} writes the entire file in one call.
@@ -36,25 +37,25 @@ public class SimpleCsvWriter implements AutoCloseable {
   /** separator between values */
   private final String separator;
 
-  /** when true each value is inspected and quoted where required, when false it is written as is */
-  private final boolean escapeValues;
+  /** when true each value is inspected and enclosed in double quotes where needed, when false it is written as is */
+  private final boolean encloseValuesIfNeeded;
 
   /** number of values each row is expected to hold, taken from the header */
   private final int numColumns;
 
   /**
-   * Convert a value to its written form, quoting it when leaving it bare would corrupt the row
+   * Convert a value to its written form, enclosing it in double quotes when leaving it bare would corrupt the row
    *
    * @param value to convert, may be null
    * @return value as it is to appear in the file
    */
-  private String escape(final Object value) {
+  private String toWrittenValue(final Object value) {
     if (value == null) {
       return "";
     }
 
     var asString = value.toString();
-    return escapeValues ? CsvUtils.encloseInDoubleQuotesIfNeeded(asString, separator) : asString;
+    return encloseValuesIfNeeded ? CsvUtils.encloseInDoubleQuotesIfNeeded(asString, separator) : asString;
   }
 
   /**
@@ -62,17 +63,18 @@ public class SimpleCsvWriter implements AutoCloseable {
    *
    * @param filePath to write to
    * @param separator to use between values
-   * @param escapeValues when true values are inspected and quoted where required, when false they are written as is
+   * @param encloseValuesIfNeeded when true values are inspected and enclosed in double quotes where needed, when false
+   *     they are written as is
    * @param headers naming each column, also fixing how many values a row must hold
    */
   protected SimpleCsvWriter(
-      final Path filePath, final String separator, final boolean escapeValues, final String... headers) {
+      final Path filePath, final String separator, final boolean encloseValuesIfNeeded, final String... headers) {
     Objects.requireNonNull(filePath, "file path is required to write a CSV file");
     if (headers == null || headers.length == 0) {
       throw new IllegalArgumentException("at least one header is required to write a CSV file");
     }
     this.separator = separator;
-    this.escapeValues = escapeValues;
+    this.encloseValuesIfNeeded = encloseValuesIfNeeded;
     this.numColumns = headers.length;
 
     try {
@@ -87,8 +89,8 @@ public class SimpleCsvWriter implements AutoCloseable {
   /** separator used when none is provided */
   public static final String DEFAULT_SEPARATOR = ",";
 
-  /** by default values are inspected and quoted where required */
-  public static final boolean DEFAULT_ESCAPE_VALUES = true;
+  /** by default values are inspected and enclosed in double quotes where needed */
+  public static final boolean DEFAULT_ENCLOSE_VALUES_IF_NEEDED = true;
 
   /**
    * Create a writer using the default separator
@@ -98,7 +100,7 @@ public class SimpleCsvWriter implements AutoCloseable {
    * @return created writer
    */
   public static SimpleCsvWriter create(final Path filePath, final String... headers) {
-    return new SimpleCsvWriter(filePath, DEFAULT_SEPARATOR, DEFAULT_ESCAPE_VALUES, headers);
+    return new SimpleCsvWriter(filePath, DEFAULT_SEPARATOR, DEFAULT_ENCLOSE_VALUES_IF_NEEDED, headers);
   }
 
   /**
@@ -111,22 +113,24 @@ public class SimpleCsvWriter implements AutoCloseable {
    */
   public static SimpleCsvWriter createWithSeparator(
       final Path filePath, final String separator, final String... headers) {
-    return new SimpleCsvWriter(filePath, separator, DEFAULT_ESCAPE_VALUES, headers);
+    return new SimpleCsvWriter(filePath, separator, DEFAULT_ENCLOSE_VALUES_IF_NEEDED, headers);
   }
 
   /**
    * Create a writer using the given separator, choosing whether values are inspected for characters that require
-   * quoting. Skipping the inspection is only safe where the content is known to contain none of them
+   * enclosing them in double quotes. Skipping the inspection is only safe where the content is known to contain none of
+   * them
    *
    * @param filePath to write to
    * @param separator to use between values
-   * @param escapeValues when true values are inspected and quoted where required, when false they are written as is
+   * @param encloseValuesIfNeeded when true values are inspected and enclosed in double quotes where needed, when false
+   *     they are written as is
    * @param headers naming each column
    * @return created writer
    */
   public static SimpleCsvWriter createWithSeparator(
-      final Path filePath, final String separator, final boolean escapeValues, final String... headers) {
-    return new SimpleCsvWriter(filePath, separator, escapeValues, headers);
+      final Path filePath, final String separator, final boolean encloseValuesIfNeeded, final String... headers) {
+    return new SimpleCsvWriter(filePath, separator, encloseValuesIfNeeded, headers);
   }
 
   /**
@@ -140,7 +144,7 @@ public class SimpleCsvWriter implements AutoCloseable {
       final Path filePath,
       final List<String> headers,
       final Collection<? extends Collection<?>> rows) {
-    write(filePath, DEFAULT_SEPARATOR, DEFAULT_ESCAPE_VALUES, headers, rows);
+    write(filePath, DEFAULT_SEPARATOR, DEFAULT_ENCLOSE_VALUES_IF_NEEDED, headers, rows);
   }
 
   /**
@@ -148,21 +152,22 @@ public class SimpleCsvWriter implements AutoCloseable {
    *
    * @param filePath to write to
    * @param separator to use between values
-   * @param escapeValues when true values are inspected and quoted where required, when false they are written as is
+   * @param encloseValuesIfNeeded when true values are inspected and enclosed in double quotes where needed, when false
+   *     they are written as is
    * @param headers naming each column
    * @param rows content, each row holding as many values as there are headers
    */
   public static void write(
       final Path filePath,
       final String separator,
-      final boolean escapeValues,
+      final boolean encloseValuesIfNeeded,
       final List<String> headers,
       final Collection<? extends Collection<?>> rows) {
     Objects.requireNonNull(headers, "headers are required to write a CSV file");
     Objects.requireNonNull(rows, "rows are required to write a CSV file, provide an empty collection instead of null");
 
     try (var csvWriter = new SimpleCsvWriter(
-        filePath, separator, escapeValues, headers.toArray(new String[0]))) {
+        filePath, separator, encloseValuesIfNeeded, headers.toArray(new String[0]))) {
       for (var row : rows) {
         csvWriter.writeRow(row.toArray());
       }
@@ -186,7 +191,7 @@ public class SimpleCsvWriter implements AutoCloseable {
       if (index > 0) {
         row.append(separator);
       }
-      row.append(escape(values[index]));
+      row.append(toWrittenValue(values[index]));
     }
 
     try {
