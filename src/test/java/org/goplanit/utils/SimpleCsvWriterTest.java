@@ -1,5 +1,6 @@
 package org.goplanit.utils;
 
+import org.goplanit.utils.csv.CsvUtils;
 import org.goplanit.utils.csv.SimpleCsvWriter;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -22,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 public class SimpleCsvWriterTest {
 
   @TempDir
-  Path tempDir;
+  public Path tempDir;
 
   @Test
   public void headerAndRowsTest() throws IOException {
@@ -149,5 +150,27 @@ public class SimpleCsvWriterTest {
     var file = tempDir.resolve("noheaders.csv");
 
     assertThrows(IllegalArgumentException.class, () -> SimpleCsvWriter.create(file));
+  }
+
+  /**
+   * Text holding the separator, a double quote, or a CR or LF line break is enclosed in double quotes, with each double
+   * quote inside it escaped by another double quote; other text is left as it is
+   */
+  @Test
+  public void encloseInDoubleQuotesIfNeededTest() {
+    assertEquals("plain", CsvUtils.encloseInDoubleQuotesIfNeeded("plain", ","));
+    assertEquals("\"a,b\"", CsvUtils.encloseInDoubleQuotesIfNeeded("a,b", ","));
+    assertEquals("\"say \"\"hi\"\"\"", CsvUtils.encloseInDoubleQuotesIfNeeded("say \"hi\"", ","));
+    assertEquals("\"two\nlines\"", CsvUtils.encloseInDoubleQuotesIfNeeded("two\nlines", ";"));
+    assertEquals("\"two\rlines\"", CsvUtils.encloseInDoubleQuotesIfNeeded("two\rlines", ";"));
+    assertEquals("a,b", CsvUtils.encloseInDoubleQuotesIfNeeded("a,b", ";"));
+  }
+
+  /** Text is enclosed in double quotes whatever it holds, with each double quote inside it escaped by another */
+  @Test
+  public void encloseInDoubleQuotesEscapingDoubleQuotesTest() {
+    assertEquals("\"plain\"", CsvUtils.encloseInDoubleQuotesEscapingDoubleQuotes("plain"));
+    assertEquals("\"a,b\"", CsvUtils.encloseInDoubleQuotesEscapingDoubleQuotes("a,b"));
+    assertEquals("\"say \"\"hi\"\"\"", CsvUtils.encloseInDoubleQuotesEscapingDoubleQuotes("say \"hi\""));
   }
 }

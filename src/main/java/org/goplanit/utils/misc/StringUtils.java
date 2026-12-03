@@ -118,24 +118,6 @@ public class StringUtils {
   }
 
   /**
-   * The text in double quotes, each double quote inside it doubled, when it contains any of the parts given; otherwise
-   * the text as it is. For example {@code a,b} containing {@code ,} gives {@code "a,b"}, and {@code say "hi"}
-   * containing {@code "} gives {@code "say ""hi"""}
-   *
-   * @param text to quote
-   * @param parts any of which makes the text be quoted
-   * @return the text quoted, or as it is
-   */
-  public static String quoteIfContainsAny(String text, String... parts) {
-    for (var part : parts) {
-      if (text.contains(part)) {
-        return "\"" + text.replace("\"", "\"\"") + "\"";
-      }
-    }
-    return text;
-  }
-
-  /**
    * Value to be converted to string with given zero padding in from
    * @param value to convert
    * @param numPadding to apply

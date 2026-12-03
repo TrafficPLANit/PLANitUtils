@@ -14,9 +14,16 @@ import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
- * Interface to reflect a routed service. A routed service reflects a route on a service network comprising of one or more legs. A leg comprises one or more physical links on an
- * underlying physical network.
- * 
+ * Interface to reflect a routed service. A routed service reflects a route on a service network comprising of one or
+ * more legs. A leg comprises one or more physical links on an underlying physical network.
+ * <p>
+ * It is what a traveller knows a public transport route by, a name such as 370 with a name description such as
+ * "Balmain to Coogee", together with the trips run on it, each by a schedule or by a frequency. The trips give the
+ * departures an assignment or a simulation needs, and the legs they use give the path each takes through the physical
+ * network. A routed service has one mode, so a bus route and a tram route between the same stops are two routed
+ * services.
+ * </p>
+ *
  * @author markr
  *
  */
@@ -68,9 +75,9 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
   public abstract void setName(String name);
 
   /**
-   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example for a bus the name could be 370 and the nameDescription
-   * "Balmain to Coogee"
-   * 
+   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example
+   * for a bus the name could be 370 and the nameDescription "Balmain to Coogee"
+   *
    * @return nameDescription
    */
   public abstract String getNameDescription();
@@ -84,9 +91,9 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
   }
 
   /**
-   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example for a bus the name could be 370 and the nameDescription
-   * "Balmain to Coogee"
-   * 
+   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example
+   * for a bus the name could be 370 and the nameDescription "Balmain to Coogee"
+   *
    * @param nameDescription to use
    */
   public abstract void setNameDescription(String nameDescription);
@@ -99,11 +106,11 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
   public abstract String getServiceDescription();
 
   /**
-   * Verify if routed service has a name description
+   * Verify if routed service has a service description
    * @return true when present and non-empty, false otherwise
    */
   public default boolean hasServiceDescription(){
-    return StringUtils.isNullOrBlank(getServiceDescription());
+    return !StringUtils.isNullOrBlank(getServiceDescription());
   }
 
   /**
@@ -139,13 +146,16 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
 
     var scheduledLegSegmentStream = scheduleTrips.stream().flatMap( srt -> srt.getRelativeLegTimingsAsStream()).map(
         rlt -> rlt.getParentLegSegment());
-    var frequencyTripLegSegmentStream = getTripInfo().getFrequencyBasedTrips().stream().flatMap(frt -> frt.getLegSegmentsAsStream());
+    var frequencyTripLegSegmentStream =
+        getTripInfo().getFrequencyBasedTrips().stream().flatMap(frt -> frt.getLegSegmentsAsStream());
 
     /* all unique leg segments */
     var allLegSegmentStream = Stream.concat(includeScheduledTrips ? scheduledLegSegmentStream : Stream.empty(),
         includeFrequencyBasedTrips ?frequencyTripLegSegmentStream : Stream.empty()).distinct();
 
-    var legSegmentsAsLineStrings = allLegSegmentStream.map( ls -> ls.getGeometry()).collect(Collectors.toCollection(TreeSet::new));
-    return PlanitJtsUtils.createMultiLineString(legSegmentsAsLineStrings.toArray(new LineString[legSegmentsAsLineStrings.size()]));
+    var legSegmentsAsLineStrings =
+        allLegSegmentStream.map( ls -> ls.getGeometry()).collect(Collectors.toCollection(TreeSet::new));
+    return PlanitJtsUtils.createMultiLineString(
+        legSegmentsAsLineStrings.toArray(new LineString[legSegmentsAsLineStrings.size()]));
   }
 }

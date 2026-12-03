@@ -54,7 +54,7 @@ public class SimpleCsvWriter implements AutoCloseable {
     }
 
     var asString = value.toString();
-    return escapeValues ? CsvUtils.escapeStringIfContainsSeparator(asString, separator) : asString;
+    return escapeValues ? CsvUtils.encloseInDoubleQuotesIfNeeded(asString, separator) : asString;
   }
 
   /**
