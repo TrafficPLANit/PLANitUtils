@@ -86,10 +86,12 @@ public final class SettingsSchema {
    *     class giving the header of settings filling no section
    */
   public SettingsSchema(List<SettingsValueConverter<?>> converters, Class<?>... settingsClasses) {
-    PlanItRunTimeException.throwIf(settingsClasses.length == 0, "A schema needs at least one settings class");
+    PlanItRunTimeException.throwIf(
+        settingsClasses.length == 0, "A schema needs at least one settings class");
     this.header = settingsClasses[0].getAnnotation(SettingsHeader.class);
     if (settingsClasses.length == 1 && settingsClasses[0].getAnnotation(SettingsSection.class) == null) {
-      PlanItRunTimeException.throwIf(header == null, "%s gives no header", settingsClasses[0].getName());
+      PlanItRunTimeException.throwIf(
+          header == null, "%s gives no header", settingsClasses[0].getName());
     } else {
       for (var sectionClass : settingsClasses) {
         var section = sectionClass.getAnnotation(SettingsSection.class);
@@ -99,10 +101,12 @@ public final class SettingsSchema {
             header == null || !header.equals(sectionClass.getAnnotation(SettingsHeader.class)),
             "%s does not give the header of the schema", sectionClass.getName());
         for (var known : this.sectionClasses.values()) {
-          PlanItRunTimeException.throwIf(known.isAssignableFrom(sectionClass) || sectionClass.isAssignableFrom(known),
+          PlanItRunTimeException.throwIf(
+              known.isAssignableFrom(sectionClass) || sectionClass.isAssignableFrom(known),
               "Sections of %s and %s cannot be told apart", known.getName(), sectionClass.getName());
         }
-        PlanItRunTimeException.throwIf(this.sectionClasses.containsKey(section.key()), "Section %s is named twice",
+        PlanItRunTimeException.throwIf(
+            this.sectionClasses.containsKey(section.key()), "Section %s is named twice",
             section.key());
         this.sectionClasses.put(section.key(), sectionClass);
       }
