@@ -53,7 +53,7 @@ import org.goplanit.utils.settings.annotations.SettingsWrite;
  * fluent setter does, whatever its name, unless Java's own convention names it as a getter ({@code get} or
  * {@code is}), as one looking up settings by an argument is. A method of {@code Object} or of an interface that is not
  * settings, such as
- * {@code reset} and {@code logSettings} of the interfaces of converter settings or {@code writeSettingsFile}, keeps
+ * {@code reset} and {@code logSettings} of the interfaces of converter settings or {@code writeToYamlFile}, keeps
  * the life cycle of the settings and is left out; any other method changing settings carries a mark, logging methods
  * of a settings class's own included. A getter of nested settings takes nothing and returns settings of another class;
  * a copy, such as {@code shallowClone()}, returns its own class and is left out. So a method that only reads, a lookup
@@ -61,8 +61,13 @@ import org.goplanit.utils.settings.annotations.SettingsWrite;
  * </p>
  * <p>
  * Static checks next to these keep the split of a settings class from its YAML keyed class, the class holding only its
- * keys, for the pairs a converter's tests name: see
- * {@link #findSettingsClassesNotExtendingTheirYamlKeyedClassDirectly(Map)}.
+ * keys, for the pairs a converter's tests name, all run together by {@link #findYamlKeyedSplitProblems(Map)}.
+ * </p>
+ * <p>
+ * Code makes settings from settings files through their own class, with a public static {@code createFromYaml}, such
+ * as {@code TntpNetworkReaderSettings.createFromYaml(sources)}. Java cannot demand a static method through an interface
+ * or a base class, so {@link #findSettingsClassesWithoutCreateFromYaml(SettingsSchema...)} reports a class filling a
+ * section of a converter's schemas that lacks one.
  * </p>
  *
  * @author markr
@@ -75,15 +80,37 @@ public final class SettingsCoverage {
   /** what the name of a getter starts with, as Java's own convention for getters (JavaBeans) has it */
   private static final List<String> GETTER_NAME_PREFIXES = List.of("get", "is");
 
-  /** the annotations of a key or section, the methods a settings file reaches directly */
+  /**
+   * the annotations of a key or section, the methods a settings file reaches directly, a key naming the file of nested
+   * settings included
+   */
   private static final List<Class<? extends Annotation>> KEY_OR_SECTION_ANNOTATIONS =
-      List.of(SettingsWrite.class, SettingsRead.class, SettingsSection.class);
+      List.of(SettingsWrite.class, SettingsRead.class, SettingsSection.class, NestedSettingsKey.class);
 
   /** the name of the method putting the keys of a YAML keyed class back to their defaults, taking nothing */
   private static final String RESET_METHOD_NAME = "reset";
 
   /** the name of the method logging the keys of a YAML keyed class, taking the level to indent them at */
   private static final String LOG_SETTINGS_METHOD_NAME = "logSettings";
+
+  /** the name of the public static method making settings of its own class from settings files */
+  private static final String CREATE_FROM_YAML_METHOD_NAME = "createFromYaml";
+
+  /** the rule a settings class breaks when it does not extend its YAML keyed class directly */
+  private static final String NOT_EXTENDING_YAML_KEYED_CLASS_DIRECTLY =
+      "Settings class not extending its YAML keyed class directly";
+
+  /** the rule a key or section declared on a settings class breaks */
+  private static final String KEY_OR_SECTION_DECLARED_ON_SETTINGS_CLASS =
+      "Key or section declared on the settings class";
+
+  /** the rule a key or section overridden by a settings class breaks */
+  private static final String KEY_OR_SECTION_OVERRIDDEN_BY_SETTINGS_CLASS =
+      "Key or section overridden by the settings class";
+
+  /** the rule a method of a YAML keyed class that is no key or section breaks */
+  private static final String METHOD_OF_YAML_KEYED_CLASS_NOT_KEY_OR_SECTION =
+      "Method of the YAML keyed class that is no key or section";
 
   /**
    * Verify whether a method is a public method of an object, declared by a PLANit class, and written in the code
@@ -100,7 +127,7 @@ public final class SettingsCoverage {
   /**
    * Verify whether a method is a method of {@code Object} or of an interface that is not settings, declared there or
    * overriding it, such as {@code reset} and {@code logSettings} of the interfaces of converter settings,
-   * {@code writeSettingsFile} of {@link YamlWriteSettingsSupport}, or {@code equals}. Such a method keeps the life
+   * {@code writeToYamlFile} of {@link YamlWriteSettingsSupport}, or {@code equals}. Such a method keeps the life
    * cycle of the settings rather than being one of them, so it is no key
    *
    * @param method to check
@@ -314,6 +341,32 @@ public final class SettingsCoverage {
             method.getParameterTypes()[0] == int.class);
   }
 
+  /**
+   * Verify whether a settings class has a public static {@code createFromYaml(List)} returning its own class, rather
+   * than one it inherits returning a class above it
+   *
+   * @param settingsClass to check
+   * @return true when it has
+   */
+  private static boolean hasCreateFromYaml(Class<?> settingsClass) {
+    return Arrays.stream(settingsClass.getMethods())
+        .anyMatch(method -> method.getName().equals(CREATE_FROM_YAML_METHOD_NAME) &&
+            Modifier.isStatic(method.getModifiers()) &&
+            Arrays.equals(method.getParameterTypes(), new Class<?>[] {List.class}) &&
+            method.getReturnType() == settingsClass);
+  }
+
+  /**
+   * What a check found, each preceded by the rule it breaks
+   *
+   * @param rule the rule the check is of
+   * @param found the classes or methods the check found
+   * @return each found, as the rule, a colon and what was found
+   */
+  private static Stream<String> withRule(String rule, List<String> found) {
+    return found.stream().map(name -> rule + ": " + name);
+  }
+
   /** the settings classes checked */
   private final Set<Class<?>> settingsClasses;
 
@@ -352,8 +405,8 @@ public final class SettingsCoverage {
    * <p>
    * A settings class with many methods made for code keeps its keys on a class of their own, its YAML keyed class,
    * which it extends, so that one class shows all a settings file can say about it. This check and the three next to
-   * it keep that split as keys are added; each converter's tests give them its settings classes with their YAML keyed
-   * classes.
+   * it keep that split as keys are added; each converter's tests run all four through
+   * {@link #findYamlKeyedSplitProblems(Map)}, given its settings classes with their YAML keyed classes.
    * </p>
    *
    * @param yamlKeyedClassBySettingsClass each settings class with the YAML keyed class holding its keys
@@ -415,6 +468,38 @@ public final class SettingsCoverage {
         .filter(method -> !method.isSynthetic() && Modifier.isPublic(method.getModifiers()) &&
             !AnnotationUtils.hasAnyAnnotation(method, KEY_OR_SECTION_ANNOTATIONS) && !isResetOrLogSettings(method))
         .map(SettingsCoverage::nameOf).sorted().collect(Collectors.toList());
+  }
+
+  /**
+   * Everything breaking the split of settings classes from their YAML keyed classes, the four checks above run
+   * together, each found class or method preceded by the rule it breaks
+   * <p>
+   * For example, the coverage test of a converter's settings:
+   * </p>
+   * <pre>
+   * assertEquals(List.of(), SettingsCoverage.findYamlKeyedSplitProblems(Map.of(
+   *     TntpNetworkReaderSettings.class, TntpNetworkReaderYamlKeyedSettings.class)));
+   * </pre>
+   * <p>
+   * It exists so that every converter keeps its split with one call, and a check added to the split later reaches
+   * them all.
+   * </p>
+   *
+   * @param yamlKeyedClassBySettingsClass each settings class with the YAML keyed class holding its keys
+   * @return the problems, those of each check in its order, each as the rule, a colon and the class or method
+   */
+  public static List<String> findYamlKeyedSplitProblems(Map<Class<?>, Class<?>> yamlKeyedClassBySettingsClass) {
+    return Stream.of(
+            withRule(NOT_EXTENDING_YAML_KEYED_CLASS_DIRECTLY,
+                findSettingsClassesNotExtendingTheirYamlKeyedClassDirectly(yamlKeyedClassBySettingsClass)),
+            withRule(KEY_OR_SECTION_DECLARED_ON_SETTINGS_CLASS,
+                findKeysAndSectionsDeclaredOnSettingsClasses(yamlKeyedClassBySettingsClass)),
+            withRule(KEY_OR_SECTION_OVERRIDDEN_BY_SETTINGS_CLASS,
+                findKeysAndSectionsOverriddenBySettingsClasses(yamlKeyedClassBySettingsClass)),
+            withRule(METHOD_OF_YAML_KEYED_CLASS_NOT_KEY_OR_SECTION,
+                findMethodsOfYamlKeyedClassesNotKeysOrSections(yamlKeyedClassBySettingsClass)))
+        .flatMap(problems -> problems)
+        .collect(Collectors.toList());
   }
 
   /**
@@ -481,6 +566,25 @@ public final class SettingsCoverage {
             .filter(method -> isPlanitMethod(method) && !namesOnlyKnownKeys(settingsClass, method)))
         .map(SettingsCoverage::nameOf)
         .distinct()
+        .sorted()
+        .collect(Collectors.toList());
+  }
+
+  /**
+   * The settings classes filling a section of the schemas given that have no public static
+   * {@code createFromYaml(List<SettingsSource>)} returning their own class, so code could not make them from settings
+   * files by naming them. Abstract classes, and classes filling no section, such as the settings of a nested section,
+   * are left out
+   *
+   * @param schemas of the converter's settings files, such as those of its reader and its writer
+   * @return the classes, by their simple name, sorted
+   */
+  public List<String> findSettingsClassesWithoutCreateFromYaml(SettingsSchema... schemas) {
+    return settingsClasses.stream()
+        .filter(settingsClass -> !Modifier.isAbstract(settingsClass.getModifiers()) &&
+            Arrays.stream(schemas).anyMatch(schema -> schema.findSectionKeyOf(settingsClass) != null) &&
+            !hasCreateFromYaml(settingsClass))
+        .map(Class::getSimpleName)
         .sorted()
         .collect(Collectors.toList());
   }

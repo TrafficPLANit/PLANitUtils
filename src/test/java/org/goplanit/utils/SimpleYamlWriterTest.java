@@ -105,6 +105,22 @@ public class SimpleYamlWriterTest {
         + "  other: 1\n", yaml.toString());
   }
 
+  /**
+   * A raw value's text on one line, as a key's value would be written: text quoted only where YAML needs it, and keys
+   * with values and lists in braces and brackets, however deeply nested
+   */
+  @Test
+  public void testRawValueOnOneLine() {
+    assertEquals("KM", SimpleYamlWriter.toOneLineString("KM"));
+    assertEquals("''", SimpleYamlWriter.toOneLineString(""));
+    assertEquals("'duplicate: carriageway #2'", SimpleYamlWriter.toOneLineString("duplicate: carriageway #2"));
+    assertEquals("{value: 1.0, unit: HOUR}",
+        SimpleYamlWriter.toOneLineString(orderedMapOf("value", "1.0", "unit", "HOUR")));
+    assertEquals("[primary, secondary]", SimpleYamlWriter.toOneLineString(List.of("primary", "secondary")));
+    assertEquals("{Node: {46: [bus]}}",
+        SimpleYamlWriter.toOneLineString(orderedMapOf("Node", orderedMapOf("46", List.of("bus")))));
+  }
+
   /** A comment goes above the entry or section that follows it, at that entry's depth */
   @Test
   public void testCommentsAboveWhatFollows() {

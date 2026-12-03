@@ -322,6 +322,19 @@ public class FileUtils {
   }
 
   /**
+   * Write the text to a file, as UTF-8, creating the folders of the file when they are not there
+   *
+   * @param file to write
+   * @param text to write
+   * @return the file
+   * @throws IOException when a folder or the file cannot be written
+   */
+  public static Path writeStringCreatingParentDirectories(Path file, String text) throws IOException {
+    createParentDirectories(file);
+    return Files.writeString(file, text);
+  }
+
+  /**
    * Convenience method to create directories from provided string if they do not exist. In case
    * of an IO exception a warning is issued and exception is caught
    *

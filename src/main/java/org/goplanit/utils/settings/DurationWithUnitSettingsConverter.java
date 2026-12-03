@@ -15,7 +15,7 @@ import java.util.Set;
  * {@code new SettingsSchema(List.of(new DurationWithUnitSettingsConverter()), MySettings.class)}, take
  * </p>
  * <pre>
- * timePeriodDuration: {value: 30, unit: MINUTE}
+ * duration: {value: 30, unit: MINUTE}
  * </pre>
  * <p>
  * It exists so that a duration given in a unit of the user's choice is one key: a later file giving the key replaces

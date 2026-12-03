@@ -27,7 +27,7 @@ public class YamlWriteSettingsSupportTest extends SettingsTestFixtures {
     var settings = new TestValueTypeSettings();
     settings.setTimePeriodDuration(DurationWithUnit.of(30, Unit.MINUTE));
     var file = tempDir.resolve("settings.yaml");
-    settings.writeSettingsFile(file, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
+    settings.writeToYamlFile(file, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
     assertEquals("planitValueTypeTestSettings: 1\ntimePeriodDuration: {value: 30.0, unit: MINUTE}\n",
         Files.readString(file));
 
@@ -45,7 +45,7 @@ public class YamlWriteSettingsSupportTest extends SettingsTestFixtures {
     var settings = new TestFlatHolderSettings();
     settings.getNetwork().setFileName("roads.xml");
     var file = tempDir.resolve("holder.yaml");
-    settings.writeSettingsFile(file, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
+    settings.writeToYamlFile(file, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
     assertEquals("planitFlatTestSettings: 1\nnetwork: holder_network.yaml\nzoning: holder_zoning.yaml\n",
         Files.readString(file));
     assertEquals("planitFlatTestSettings: 1\nfileName: roads.xml\n",

@@ -7,7 +7,11 @@ import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.goplanit.utils.settings.*;
 import org.goplanit.utils.settings.SettingsFileContentType;
 import org.goplanit.utils.settings.SettingsYamlLoader;
+import org.goplanit.utils.settings.annotations.SettingsHeader;
+import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
+import org.goplanit.utils.settings.annotations.SettingsRead;
 import org.goplanit.utils.settings.annotations.SettingsTopLevelValue;
+import org.goplanit.utils.settings.annotations.SettingsWrite;
 import org.goplanit.utils.unit.DurationWithUnit;
 import org.goplanit.utils.unit.Unit;
 import org.goplanit.utils.yaml.SimpleYamlReader;
@@ -68,11 +72,57 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     }
   }
 
+  /** Settings filling no section, whose one key's default depends on the country they are made for */
+  @SettingsHeader(key = "planitCountryDefaultTestSettings", version = 1)
+  public static final class TestCountryDefaultSettings {
+
+    /** the country made with, null when made without */
+    private final String country;
+
+    /** the side of the road traffic keeps to, by default that of the country */
+    private String drivingSide;
+
+    /** Constructor without a country */
+    public TestCountryDefaultSettings() {
+      this(null);
+    }
+
+    /** @param country made with, a value at the top level */
+    public TestCountryDefaultSettings(
+        @SettingsTopLevelValue(key = "country", description = "The country the settings are made for") String country) {
+      this.country = country;
+      this.drivingSide = "Australia".equals(country) ? "left" : "right";
+    }
+
+    /** @return the country made with, null when made without */
+    @SettingsRead(key = "country")
+    public String getCountry() {
+      return country;
+    }
+
+    /** @return the side of the road traffic keeps to */
+    @SettingsRead(key = "drivingSide")
+    public String getDrivingSide() {
+      return drivingSide;
+    }
+
+    /** @param drivingSide the side of the road traffic keeps to */
+    @SettingsWrite(key = "drivingSide", level = SettingsKeyLevel.STANDARD,
+        description = "The side of the road traffic keeps to")
+    public void setDrivingSide(String drivingSide) {
+      this.drivingSide = drivingSide;
+    }
+  }
+
   /** The comment above the header line of settings written out with descriptions */
   private static final String HEADER_COMMENT = "# The kind of these settings and the version of their keys\n";
 
   /** The file a writer is made for when only its text is checked, never written */
   private static final Path UNWRITTEN_FILE = Path.of("settings.yaml");
+
+  /** The schema of the settings whose default depends on their country */
+  private static final SettingsSchema COUNTRY_DEFAULT_TEST_SCHEMA =
+      new SettingsSchema(TestCountryDefaultSettings.class);
 
   /**
    * Change a key of each kind of the test settings from its default, the paths and the number excepted, so the text
@@ -118,7 +168,34 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
    */
   private static String textOf(SettingsSchema schema, Object settings, SettingsFileContentType content,
       boolean withDescriptions) {
-    return new SettingsYamlWriter(schema, settings, content, withDescriptions, UNWRITTEN_FILE).toString();
+    return new SettingsYamlWriter(schema, settings, content, withDescriptions, false, UNWRITTEN_FILE).toString();
+  }
+
+  /**
+   * The text of settings written out with descriptions and the defaults in them, by a writer made for a file it does
+   * not write
+   *
+   * @param schema the layout of the text
+   * @param settings to write out
+   * @param content which keys to write
+   * @return the text
+   */
+  private static String textWithDefaultsOf(SettingsSchema schema, Object settings, SettingsFileContentType content) {
+    return new SettingsYamlWriter(schema, settings, content, true, true, UNWRITTEN_FILE).toString();
+  }
+
+  /**
+   * The line just above a line of text, such as the last comment line above a key
+   *
+   * @param text written out
+   * @param line of the text, whole
+   * @return the line above it
+   */
+  private static String lineAbove(String text, String line) {
+    var lines = List.of(text.split("\n"));
+    var index = lines.indexOf(line);
+    assertTrue(index > 0, () -> "No line above '" + line + "' in\n" + text);
+    return lines.get(index - 1);
   }
 
   /**
@@ -318,8 +395,8 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
   @Test
   public void testFileWritten() throws IOException {
     var file = tempDir.resolve("settings.yaml");
-    new SettingsYamlWriter(
-        TEST_SCHEMA, change(new TestSettings()), SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, true, file)
+    new SettingsYamlWriter(TEST_SCHEMA, change(new TestSettings()),
+        SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, true, false, file)
         .write();
     var readBack = createFromSources(TEST_SCHEMA, TestSettings.class, SettingsSource.ofFile(file));
     assertEquals("Sydney", readBack.getName());
@@ -440,8 +517,7 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     settings.getNetwork().setOutputDirectory("out");
     settings.getNetwork().setRemoveDangling(false);
     var file = tempDir.resolve("run/holder.yaml");
-    Files.createDirectories(file.getParent());
-    new SettingsYamlWriter(FLAT_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, file).write();
+    new SettingsYamlWriter(FLAT_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, false, file).write();
     assertEquals("planitFlatTestSettings: 1\nnetwork: holder_network.yaml\nzoning: holder_zoning.yaml\n",
         Files.readString(file));
     assertEquals("planitFlatTestSettings: 1\noutputDirectory: out\nfileName: default.xml\nremoveDangling: false\n",
@@ -465,8 +541,9 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     second.getNetwork().setOutputDirectory("second");
     var firstFile = tempDir.resolve("first.yaml");
     var secondFile = tempDir.resolve("second.yaml");
-    new SettingsYamlWriter(FLAT_TEST_SCHEMA, first, SettingsFileContentType.ALL_KEYS, false, firstFile).write();
-    new SettingsYamlWriter(FLAT_TEST_SCHEMA, second, SettingsFileContentType.ALL_KEYS, false, secondFile).write();
+    new SettingsYamlWriter(FLAT_TEST_SCHEMA, first, SettingsFileContentType.ALL_KEYS, false, false, firstFile).write();
+    new SettingsYamlWriter(FLAT_TEST_SCHEMA, second, SettingsFileContentType.ALL_KEYS, false, false, secondFile)
+        .write();
 
     for (var fileAndFolder : Map.of(firstFile, "first", secondFile, "second").entrySet()) {
       var readBack = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class,
@@ -484,9 +561,8 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     var settings = new TestFlatHolderOfValueTypeSettings();
     settings.getValueTypes().setTimePeriodDuration(DurationWithUnit.of(30, Unit.MINUTE));
     var file = tempDir.resolve("run/holder.yaml");
-    Files.createDirectories(file.getParent());
     new SettingsYamlWriter(
-        FLAT_TEST_SCHEMA, settings, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false, file).write();
+        FLAT_TEST_SCHEMA, settings, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false, false, file).write();
     assertEquals("planitValueTypeTestSettings: 1\ntimePeriodDuration: {value: 30.0, unit: MINUTE}\n",
         Files.readString(file.resolveSibling("holder_valueTypes.yaml")));
 
@@ -506,8 +582,8 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     settings.getNetwork().setName("own");
     settings.getNetwork().setRange(new TestRange(1, 5));
     var file = tempDir.resolve("run/intermodal.yaml");
-    Files.createDirectories(file.getParent());
-    new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, file).write();
+    new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, false, file)
+        .write();
     assertEquals("planitTopLevelTestSettings: 1\nintermodal:\n  network: intermodal_network.yaml\n"
         + "  transport: intermodal_transport.yaml\n", Files.readString(file));
     assertTrue(Files.exists(file.resolveSibling("intermodal_network.yaml")));
@@ -531,8 +607,8 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     settings.getNetwork().setRange(new TestRange(1, 5));
     settings.getTransport().setRange(new TestRange(1, 5));
     var file = tempDir.resolve("run/intermodal.yaml");
-    Files.createDirectories(file.getParent());
-    new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, file).write();
+    new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, false, file)
+        .write();
     var lines = Files.readAllLines(file);
     assertEquals(5, lines.size());
     assertEquals(List.of("planitTopLevelTestSettings: 1", "intermodal:", "  network:", "    name: own"),
@@ -545,5 +621,85 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     assertEquals("own", readBack.getNetwork().getName());
     assertEquals(new TestRange(1, 5), readBack.getNetwork().getRange());
     assertEquals(new TestRange(1, 5), readBack.getTransport().getRange());
+  }
+
+  /**
+   * With descriptions and defaults, a key replacing one value whose value differs from its default has the default as
+   * the last line of its description, after the values of its enum, in a file of every key and in one of the keys
+   * differing from defaults; a key at its default has none
+   */
+  @Test
+  public void testDefaultInDescriptionOfAChangedValue() {
+    var settings = new TestSettings();
+    settings.setKind(TestKind.RAMP_METER);
+    for (var content : SettingsFileContentType.values()) {
+      var text = textWithDefaultsOf(TEST_SCHEMA, settings, content);
+      assertTrue(text.contains(
+          "  # An enum value\n  # Values: SIGNAL, RAMP_METER\n  # Default: SIGNAL\n  kind: RAMP_METER\n"), text);
+    }
+    assertEquals("  # A whole number",
+        lineAbove(textWithDefaultsOf(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS), "  seed: 42"));
+  }
+
+  /** A small section's default is written on one line, as its value is */
+  @Test
+  public void testDefaultInDescriptionOfASmallSection() {
+    var settings = new TestValueTypeSettings();
+    settings.setTimePeriodDuration(DurationWithUnit.of(30, Unit.MINUTE));
+    var text = textWithDefaultsOf(VALUE_TYPE_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS);
+    assertEquals("# Default: {value: 1.0, unit: HOUR}",
+        lineAbove(text, "timePeriodDuration: {value: 30.0, unit: MINUTE}"));
+  }
+
+  /** A key taking a list gets no default, however it changed */
+  @Test
+  public void testNoDefaultInDescriptionOfAList() {
+    var settings = new TestSettings();
+    settings.activateType("tertiary");
+    var text = textWithDefaultsOf(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS);
+    assertFalse(lineAbove(text, "  types: [primary, secondary, tertiary]").contains("Default:"), text);
+  }
+
+  /** A key with no value, written commented out, gets the default it has */
+  @Test
+  public void testDefaultInDescriptionOfAKeyWithNoValue() {
+    var settings = new TestSettings();
+    settings.setName(null);
+    var text = textWithDefaultsOf(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS);
+    assertEquals("  # Default: default", lineAbove(text, "  # name:"));
+  }
+
+  /** The default is that of fresh settings made with the same values at the top level, here the country */
+  @Test
+  public void testDefaultInDescriptionMadeWithTheTopLevelValues() {
+    var settings = new TestCountryDefaultSettings("Australia");
+    settings.setDrivingSide("right");
+    var text = textWithDefaultsOf(COUNTRY_DEFAULT_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS);
+    assertEquals("# Default: left", lineAbove(text, "drivingSide: right"));
+  }
+
+  /**
+   * Without descriptions the defaults write nothing, the file being the one written without them; with descriptions but
+   * not the defaults, no default is written
+   */
+  @Test
+  public void testDefaultsWrittenOnlyWithDescriptionsAndTheirOption() {
+    var settings = new TestSettings();
+    settings.setKind(TestKind.RAMP_METER);
+    assertEquals(textOf(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false),
+        new SettingsYamlWriter(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, true, UNWRITTEN_FILE)
+            .toString());
+    assertFalse(textOf(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, true).contains("Default:"));
+  }
+
+  /** A file written with the defaults in its descriptions reads back into the same settings */
+  @Test
+  public void testFileWithDefaultsReadBack() {
+    var settings = change(new TestSettings());
+    settings.setKind(TestKind.RAMP_METER);
+    var readBack = readBack(TEST_SCHEMA, TestSettings.class,
+        textWithDefaultsOf(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS));
+    assertEquals(textOf(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, true),
+        textOf(TEST_SCHEMA, readBack, SettingsFileContentType.ALL_KEYS, true));
   }
 }

@@ -271,11 +271,36 @@ public final class SimpleYamlWriter {
         "Section '%s' holds only comments, which YAML cannot keep at its depth", section.keyPath);
   }
 
+  /**
+   * The YAML text of a YAML node and everything in it, as the YAML library writes it
+   *
+   * @param yamlNode to write
+   * @return the text, ending with a line break
+   */
+  private static String toString(org.snakeyaml.engine.v2.nodes.Node yamlNode) {
+    var text = new TextWriter();
+    new Dump(PERSIST_SETTINGS).dumpNode(yamlNode, text);
+    return text.toString();
+  }
+
   /** the sections not yet ended, the one entries go to on top, the top level at the bottom */
   private final Deque<YamlSection> openSections = new ArrayDeque<>();
 
   /** longest a comment line may be, its indent and # included */
   public static final int COMMENT_LINE_WIDTH = 120;
+
+  /**
+   * The YAML text of a raw value on one line, as a key's value would be written but with every list and map in
+   * brackets and braces however deeply nested, such as {@code {value: 1.0, unit: HOUR}}, for a comment saying what a
+   * value would be
+   *
+   * @param rawValue text, a list or a map keyed by text, nested as the YAML is to nest them
+   * @return the text, quoted only where YAML needs it
+   * @throws IllegalArgumentException when the value, or a value in it, is not text, a list or a map keyed by text
+   */
+  public static String toOneLineString(Object rawValue) {
+    return toString(toValueYamlNode(rawValue, "", false)).strip();
+  }
 
   /** Constructor, of a writer holding nothing yet */
   public SimpleYamlWriter() {
@@ -353,9 +378,7 @@ public final class SimpleYamlWriter {
         openSections.peek().keyPath);
     var topLevel = openSections.peek();
     throwIfOnlyComments(topLevel);
-    var text = new TextWriter();
-    new Dump(PERSIST_SETTINGS).dumpNode(toMappingYamlNode(topLevel), text);
-    return text.toString();
+    return toString(toMappingYamlNode(topLevel));
   }
 
   /**
@@ -367,7 +390,6 @@ public final class SimpleYamlWriter {
    * @throws IllegalStateException when a section is not ended, or the text holds only comments
    */
   public void write(Path file) throws IOException {
-    FileUtils.createParentDirectories(file);
-    Files.writeString(file, toString());
+    FileUtils.writeStringCreatingParentDirectories(file, toString());
   }
 }

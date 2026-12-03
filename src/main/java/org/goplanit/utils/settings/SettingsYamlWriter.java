@@ -36,7 +36,7 @@ import java.util.stream.Collectors;
  * </p>
  * <pre>
  * new SettingsYamlWriter(new SettingsSchema(ExampleNetworkSettings.class), settings,
- *     SettingsFileContent.KEYS_DIFFERING_FROM_DEFAULTS, true, Path.of("network.yaml")).write();
+ *     SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, true, false, Path.of("network.yaml")).write();
  * </pre>
  * <p>
  * give the file
@@ -70,6 +70,12 @@ import java.util.stream.Collectors;
  * {@code #} away puts it where it belongs, and left out otherwise. Of the keys differing from defaults, each key is
  * compared with that of fresh settings made with the same values at the top level. A section with no key to write is
  * left out. A key without a getter is a mistake in the code, so it throws.
+ * </p>
+ * <p>
+ * With descriptions, the defaults can be given in them too: a key replacing one value, whose value differs from that
+ * of fresh settings made with the same values at the top level, has {@code Default:} and that value, on one line, as
+ * the last line of its description, such as {@code # Default: 80} above {@code maximumSpeed: 100}. A key adding,
+ * removing or putting entries, a list or a map, a key whose default has no value, and a key at its default get none.
  * </p>
  * <p>
  * With descriptions, the header line has a comment above it saying it gives the kind of the settings and the version of
@@ -139,13 +145,14 @@ public final class SettingsYamlWriter {
   }
 
   /**
-   * The lines describing a key: its description, with what it does when it is not a plain replace, and the values of
-   * an enum it takes
+   * The lines describing a key: its description, with what it does when it is not a plain replace, the values of an
+   * enum it takes, and its default when one is given
    *
    * @param write the method writing the key
+   * @param defaultText the text of the key's default, null to give none
    * @return the lines
    */
-  private static List<String> describeYamlKey(Method write) {
+  private static List<String> describeYamlKey(Method write, String defaultText) {
     var annotation = write.getAnnotation(SettingsWrite.class);
     var lines = new ArrayList<String>();
     lines.add(annotation.description() + EFFECT_NOTES.getOrDefault(annotation.effect(), ""));
@@ -155,7 +162,24 @@ public final class SettingsYamlWriter {
     if (enumClass != null) {
       lines.add("Values: " + String.join(", ", StringUtils.toStrings(enumClass.getEnumConstants())));
     }
+    if (defaultText != null) {
+      lines.add("Default: " + defaultText);
+    }
     return lines;
+  }
+
+  /**
+   * Verify whether a key replaces one value: its method takes the whole value, which is neither a list, a map nor an
+   * array, such as a number, a text, an enum value or a small section
+   *
+   * @param write the method writing the key
+   * @return true when it does
+   */
+  private static boolean replacesOneValue(Method write) {
+    var valueType = write.getParameterTypes()[write.getParameterCount() - 1];
+    return write.getAnnotation(SettingsWrite.class).effect() == SettingsKeyEffect.REPLACE &&
+        !Collection.class.isAssignableFrom(valueType) && !Map.class.isAssignableFrom(valueType) &&
+        !valueType.isArray();
   }
 
   /**
@@ -203,6 +227,12 @@ public final class SettingsYamlWriter {
 
   /** true to write the descriptions and level headings as comments, and keys with no value commented out */
   private final boolean withDescriptions;
+
+  /**
+   * true to give, in the description of each key replacing one value whose value differs from its default, that
+   * default; only with the descriptions
+   */
+  private final boolean withDefaultsInDescriptions;
 
   /** the file the text is written to, which the files of the nested settings are named after */
   private final Path file;
@@ -341,6 +371,40 @@ public final class SettingsYamlWriter {
   }
 
   /**
+   * Verify whether every key is written, rather than only those differing from the defaults: when the content asks
+   * for every key, or when there are no defaults to compare with
+   *
+   * @param defaults fresh settings of the same class, null when there are none
+   * @return true when every key is written
+   */
+  private boolean isEveryKeyWritten(Object defaults) {
+    return content == SettingsFileContentType.ALL_KEYS || defaults == null;
+  }
+
+  /**
+   * The text of a key's default for its description: the value of fresh settings, as the key's value would be written,
+   * on one line, when the defaults are given in the descriptions, the key replaces one value, its default has a value,
+   * and its value differs from the default
+   *
+   * @param settings holding the key
+   * @param defaults fresh settings of the same class, null when there are none
+   * @param index of the keys of the settings
+   * @param key to describe
+   * @return the text, null when the description gives no default
+   */
+  private String findDefaultTextToDescribe(Object settings, Object defaults, SettingsKeyIndex index, String key) {
+    if (!withDescriptions || !withDefaultsInDescriptions || defaults == null ||
+        !replacesOneValue(index.findWrite(key))) {
+      return null;
+    }
+    var defaultRawValue = toRawValueOfKey(defaults, index, key);
+    if (defaultRawValue == null || defaultRawValue.equals(toRawValueOfKey(settings, index, key))) {
+      return null;
+    }
+    return SimpleYamlWriter.toOneLineString(defaultRawValue);
+  }
+
+  /**
    * Verify whether a key or nested section of settings is written. Of every key, a key is written when it has a
    * value, or when descriptions are written, to be commented out; of the keys differing from defaults, when its value
    * differs from theirs. A nested section is written when it has a key to write. A key giving nested settings is
@@ -348,7 +412,7 @@ public final class SettingsYamlWriter {
    * write
    *
    * @param settings holding the key or nested section
-   * @param defaults fresh settings of the same class to compare with, null to write every key
+   * @param defaults fresh settings of the same class to compare with, null when there are none, so every key is written
    * @param index of the keys of the settings
    * @param key of the key or nested section
    * @return true when it is written, false otherwise
@@ -364,7 +428,7 @@ public final class SettingsYamlWriter {
       return hasKeysToWrite(readNestedSectionOf(sectionGetter, settings), readNestedSectionOf(sectionGetter, defaults));
     }
     var rawValue = toRawValueOfKey(settings, index, key);
-    if (defaults == null) {
+    if (isEveryKeyWritten(defaults)) {
       return rawValue != null || withDescriptions;
     }
     return rawValue != null && !rawValue.equals(toRawValueOfKey(defaults, index, key));
@@ -463,7 +527,7 @@ public final class SettingsYamlWriter {
         nestedSettingsFile.getFileName().toString());
     var nestedSettings = ReflectionUtils.invoke(nestedSettingsGetter, settings);
     nestedSettingsWriters.add(new SettingsYamlWriter(schema.getSchemaOfNestedSettings(nestedSettings), nestedSettings,
-        content, withDescriptions, nestedSettingsFile));
+        content, withDescriptions, withDefaultsInDescriptions, nestedSettingsFile));
   }
 
   /**
@@ -494,7 +558,8 @@ public final class SettingsYamlWriter {
       } else if (nestedSettingsGetter != null) {
         addNestedSettingsFile(key, nestedSettingsGetter, settings);
       } else if (sectionGetter == null) {
-        addKey(key, describeYamlKey(index.findWrite(key)), toRawValueOfKey(settings, index, key));
+        addKey(key, describeYamlKey(index.findWrite(key), findDefaultTextToDescribe(settings, defaults, index, key)),
+            toRawValueOfKey(settings, index, key));
       } else {
         addSection(key, sectionGetter.getAnnotation(SettingsSection.class).description(),
             readNestedSectionOf(sectionGetter, settings), readNestedSectionOf(sectionGetter, defaults));
@@ -504,6 +569,12 @@ public final class SettingsYamlWriter {
 
   /**
    * Constructor, writing the YAML text of settings
+   * <p>
+   * The text is made here, once, so {@link #toString()} and {@link #write()} give the same text however often they
+   * are called: the header, the values and keys at the top level, then the sections, as the class javadoc describes,
+   * with fresh settings made with the same values at the top level when the keys differing from the defaults are
+   * written or the defaults are given in the descriptions.
+   * </p>
    *
    * @param schema the layout of the text, as the loader reads it
    * @param settings to write out: the settings of a section of the schema, settings giving such settings through
@@ -511,16 +582,24 @@ public final class SettingsYamlWriter {
    * @param content which keys to write
    * @param withDescriptions true to write the description of each section and key, and a heading per level, as
    *     comments; false for no comment at all
+   * @param withDefaultsInDescriptions true to give, in the description of each key replacing one value whose value
+   *     differs from its default, that default; only with the descriptions
    * @param file the file the text is for, which the files of the nested settings are named after and written next to
    * @throws PlanItRunTimeException when a key or value at the top level has no getter marked with {@link SettingsRead}
    * @throws IllegalStateException when a section to write holds keys with no value only, which YAML cannot keep
    *     commented out at their depth
    */
-  public SettingsYamlWriter(SettingsSchema schema, Object settings, SettingsFileContentType content,
-      boolean withDescriptions, Path file) {
+  public SettingsYamlWriter(
+      SettingsSchema schema,
+      Object settings,
+      SettingsFileContentType content,
+      boolean withDescriptions,
+      boolean withDefaultsInDescriptions,
+      Path file) {
     this.schema = schema;
     this.content = content;
     this.withDescriptions = withDescriptions;
+    this.withDefaultsInDescriptions = withDefaultsInDescriptions;
     this.file = file;
     var sections = schema.getSectionSettingsOf(settings);
     var sectionKeys = schema.getSectionKeys().stream().filter(sections::containsKey).collect(Collectors.toList());
@@ -529,7 +608,8 @@ public final class SettingsYamlWriter {
     var topLevelSettings = sections.isEmpty() ? settings : sections.get(sectionKeys.get(0));
     var topLevelIndex = SettingsKeyIndex.of(topLevelSettings.getClass());
     var index = SettingsKeyIndex.of(settings.getClass());
-    var defaults = content == SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS ?
+    var defaults = content == SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS ||
+        (withDescriptions && withDefaultsInDescriptions) ?
         index.createSettings(key -> topLevelIndex.readValue(topLevelSettings, key)) : null;
     Map<String, Object> defaultSections = defaults == null ? Map.of() : schema.getSectionSettingsOf(defaults);
     var topLevelDefaults =
@@ -547,7 +627,7 @@ public final class SettingsYamlWriter {
     yaml.addEntry(schema.getHeader().key(), String.valueOf(schema.getHeader().version()));
     for (var topLevelValue : index.getTopLevelValues()) {
       var text = readTopLevelValueText(topLevelSettings, topLevelIndex, topLevelValue.key());
-      if (text != null || (defaults == null && withDescriptions)) {
+      if (text != null || (isEveryKeyWritten(defaults) && withDescriptions)) {
         addKey(topLevelValue.key(), List.of(topLevelValue.description()), text);
       }
     }

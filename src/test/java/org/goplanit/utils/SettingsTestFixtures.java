@@ -1,6 +1,7 @@
 package org.goplanit.utils;
 
 import org.goplanit.utils.containers.RawValueUtils;
+import org.goplanit.utils.misc.FileUtils;
 import org.goplanit.utils.settings.CoordinateSettingsConverter;
 import org.goplanit.utils.settings.DurationWithUnitSettingsConverter;
 import org.goplanit.utils.settings.PolygonSettingsConverter;
@@ -29,7 +30,6 @@ import java.io.File;
 import java.io.IOException;
 import java.net.URL;
 import java.text.DecimalFormat;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -1269,10 +1269,7 @@ public abstract class SettingsTestFixtures {
    * @throws IOException when the file cannot be written
    */
   protected SettingsSource writeFile(String relativePath, String text) throws IOException {
-    Path path = tempDir.resolve(relativePath);
-    Files.createDirectories(path.getParent());
-    Files.writeString(path, text);
-    return SettingsSource.ofFile(path);
+    return SettingsSource.ofFile(FileUtils.writeStringCreatingParentDirectories(tempDir.resolve(relativePath), text));
   }
 
   /**

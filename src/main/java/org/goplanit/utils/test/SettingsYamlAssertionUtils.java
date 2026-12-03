@@ -28,6 +28,12 @@ import java.util.stream.Collectors;
  * mistake in a file checks the problems the exception holds instead. The checks fail with an {@link AssertionError},
  * so the library needs no test framework, and a JUnit test calls them as any other assertion.
  * </p>
+ * <p>
+ * Each file is written under the name of the file it is compared with, in a folder of its own named after the check,
+ * such as {@code every_key/}. A key naming the file of nested settings of another header is written as the name of the
+ * file written followed by the key, so the kept file names its nested settings' files the same way, such as
+ * {@code network: reader_every_key_not_default_network.yaml}, and every file written names them alike.
+ * </p>
  *
  * @author markr
  */
@@ -60,9 +66,35 @@ public final class SettingsYamlAssertionUtils {
   }
 
   /**
+   * Verify settings made again from a file written write every key as expected, so writing the file lost nothing
+   *
+   * @param fromYaml makes the settings from sources
+   * @param writtenFile to make the settings from again
+   * @param expectedLines of the file of every key
+   * @param whatWasWritten said in the failure, such as "Every key, of settings made again from a file without
+   *     descriptions"
+   * @param file the lines are expected of, named in the failure
+   * @throws IOException when a file cannot be written or read
+   * @throws AssertionError when the lines differ
+   */
+  private static void assertEveryKeyWrittenBySettingsMadeAgainFrom(
+      Function<List<SettingsSource>, ? extends YamlWriteSettingsSupport> fromYaml,
+      Path writtenFile,
+      List<String> expectedLines,
+      String whatWasWritten,
+      Path file) throws IOException {
+    var madeAgain = fromYaml.apply(List.of(SettingsSource.ofFile(writtenFile)));
+    var writtenFolder = writtenFile.getParent();
+    var everyKeyAgain = writtenFolder.resolveSibling(writtenFolder.getFileName() + "_every_key_again")
+        .resolve(writtenFile.getFileName());
+    madeAgain.writeToYamlFile(everyKeyAgain, SettingsFileContentType.ALL_KEYS, true);
+    assertLinesWritten(expectedLines, everyKeyAgain, whatWasWritten, file);
+  }
+
+  /**
    * Settings made from a file of every key not at its default write that file again: with every key, with the keys
-   * differing from the defaults, which are all of them, and when made again from the file they write without
-   * descriptions
+   * differing from the defaults, which are all of them, and when made again from the files they write without
+   * descriptions and with the defaults in the descriptions
    *
    * @param fromYaml makes the settings from sources
    * @param everyKeyNotDefaultFile to make the settings from
@@ -82,22 +114,25 @@ public final class SettingsYamlAssertionUtils {
         })
         .collect(Collectors.toList());
     var settings = fromYaml.apply(List.of(SettingsSource.ofFile(everyKeyNotDefaultFile)));
+    var fileName = everyKeyNotDefaultFile.getFileName();
 
-    var everyKey = folder.resolve("every_key.yaml");
-    settings.writeSettingsFile(everyKey, SettingsFileContentType.ALL_KEYS, true);
+    var everyKey = folder.resolve("every_key").resolve(fileName);
+    settings.writeToYamlFile(everyKey, SettingsFileContentType.ALL_KEYS, true);
     assertLinesWritten(expectedLines, everyKey, "Every key", everyKeyNotDefaultFile);
 
-    var keysDiffering = folder.resolve("keys_differing.yaml");
-    settings.writeSettingsFile(keysDiffering, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, true);
+    var keysDiffering = folder.resolve("keys_differing").resolve(fileName);
+    settings.writeToYamlFile(keysDiffering, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, true);
     assertLinesWritten(expectedLines, keysDiffering, "The keys differing from the defaults", everyKeyNotDefaultFile);
 
-    var withoutDescriptions = folder.resolve("without_descriptions.yaml");
-    settings.writeSettingsFile(withoutDescriptions, SettingsFileContentType.ALL_KEYS, false);
-    var madeAgain = fromYaml.apply(List.of(SettingsSource.ofFile(withoutDescriptions)));
-    var everyKeyAgain = folder.resolve("every_key_again.yaml");
-    madeAgain.writeSettingsFile(everyKeyAgain, SettingsFileContentType.ALL_KEYS, true);
-    assertLinesWritten(expectedLines, everyKeyAgain,
+    var withoutDescriptions = folder.resolve("without_descriptions").resolve(fileName);
+    settings.writeToYamlFile(withoutDescriptions, SettingsFileContentType.ALL_KEYS, false);
+    assertEveryKeyWrittenBySettingsMadeAgainFrom(fromYaml, withoutDescriptions, expectedLines,
         "Every key, of settings made again from a file without descriptions", everyKeyNotDefaultFile);
+
+    var withDefaults = folder.resolve("with_defaults").resolve(fileName);
+    settings.writeToYamlFile(withDefaults, SettingsFileContentType.ALL_KEYS, true, true);
+    assertEveryKeyWrittenBySettingsMadeAgainFrom(fromYaml, withDefaults, expectedLines,
+        "Every key, of settings made again from a file with the defaults in its descriptions", everyKeyNotDefaultFile);
   }
 
   /**
@@ -116,13 +151,13 @@ public final class SettingsYamlAssertionUtils {
       Path globalDefaultsFile, Path folder) throws IOException {
     var expectedLines = Files.readAllLines(globalDefaultsFile);
 
-    var atDefaultsFile = folder.resolve("global_defaults.yaml");
-    atDefaults.writeSettingsFile(atDefaultsFile, SettingsFileContentType.ALL_KEYS, true);
+    var atDefaultsFile = folder.resolve("at_defaults").resolve(globalDefaultsFile.getFileName());
+    atDefaults.writeToYamlFile(atDefaultsFile, SettingsFileContentType.ALL_KEYS, true);
     assertLinesWritten(expectedLines, atDefaultsFile, "Every key at its default", globalDefaultsFile);
 
     var madeAgain = fromYaml.apply(List.of(SettingsSource.ofFile(globalDefaultsFile)));
-    var madeAgainFile = folder.resolve("global_defaults_again.yaml");
-    madeAgain.writeSettingsFile(madeAgainFile, SettingsFileContentType.ALL_KEYS, true);
+    var madeAgainFile = folder.resolve("made_again").resolve(globalDefaultsFile.getFileName());
+    madeAgain.writeToYamlFile(madeAgainFile, SettingsFileContentType.ALL_KEYS, true);
     assertLinesWritten(expectedLines, madeAgainFile, "Every key, of settings made from the file", globalDefaultsFile);
   }
 
@@ -143,13 +178,13 @@ public final class SettingsYamlAssertionUtils {
   public static <S extends YamlWriteSettingsSupport> void assertResetGivesSettingsAsMadeNew(
       Function<List<SettingsSource>, S> fromYaml, Consumer<? super S> reset, Path everyKeyNotDefaultFile,
       YamlWriteSettingsSupport madeNew, Path folder) throws IOException {
-    var madeNewFile = folder.resolve("made_new.yaml");
-    madeNew.writeSettingsFile(madeNewFile, SettingsFileContentType.ALL_KEYS, true);
+    var madeNewFile = folder.resolve("made_new").resolve(everyKeyNotDefaultFile.getFileName());
+    madeNew.writeToYamlFile(madeNewFile, SettingsFileContentType.ALL_KEYS, true);
 
     var settings = fromYaml.apply(List.of(SettingsSource.ofFile(everyKeyNotDefaultFile)));
     reset.accept(settings);
-    var resetFile = folder.resolve("reset.yaml");
-    settings.writeSettingsFile(resetFile, SettingsFileContentType.ALL_KEYS, true);
+    var resetFile = folder.resolve("reset").resolve(everyKeyNotDefaultFile.getFileName());
+    settings.writeToYamlFile(resetFile, SettingsFileContentType.ALL_KEYS, true);
     assertLinesWritten(Files.readAllLines(madeNewFile), resetFile,
         "Every key after a reset of the settings made from " + everyKeyNotDefaultFile.getFileName(), madeNewFile);
   }

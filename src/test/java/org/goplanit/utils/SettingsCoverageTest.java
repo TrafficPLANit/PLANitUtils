@@ -1,13 +1,18 @@
 package org.goplanit.utils;
 
 import org.goplanit.utils.settings.SettingsCoverage;
+import org.goplanit.utils.settings.SettingsSchema;
+import org.goplanit.utils.settings.SettingsSource;
+import org.goplanit.utils.settings.SettingsYamlLoader;
 import org.goplanit.utils.settings.annotations.CoveredBySettingsKey;
 import org.goplanit.utils.settings.annotations.DelegatedToSyncedInternalSettingsKeys;
 import org.goplanit.utils.settings.annotations.MarksGetterOfNestedSettings;
 import org.goplanit.utils.settings.annotations.MarksMethodChangingSettings;
 import org.goplanit.utils.settings.annotations.NestedSettingsKey;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
+import org.goplanit.utils.settings.annotations.SettingsHeader;
 import org.goplanit.utils.settings.annotations.SettingsRead;
+import org.goplanit.utils.settings.annotations.SettingsSection;
 import org.goplanit.utils.settings.annotations.SettingsWrite;
 import org.junit.jupiter.api.Test;
 
@@ -25,6 +30,7 @@ import java.util.Map;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests of {@link SettingsCoverage}: settings whose annotations cover them have nothing reported, and each kind of gap
@@ -259,11 +265,17 @@ public class SettingsCoverageTest {
     }
   }
 
-  /** The keys of test settings in a class of their own, with their reset and their logging and nothing else */
+  /**
+   * The keys of test settings in a class of their own, a key naming the file of nested settings among them, with their
+   * reset and their logging and nothing else
+   */
   public static class TestYamlKeyedSettings {
 
     /** a scale */
     private double scale;
+
+    /** the settings held, made from the file a key names */
+    private final TestNestedSettings nested = new TestNestedSettings();
 
     /** @param scale the scale */
     @SettingsWrite(key = "scale", level = SettingsKeyLevel.STANDARD, description = "A scale")
@@ -275,6 +287,13 @@ public class SettingsCoverageTest {
     @SettingsRead(key = "scale")
     public double getScale() {
       return scale;
+    }
+
+    /** @return the settings held */
+    @NestedSettingsKey(key = "nested", level = SettingsKeyLevel.STANDARD,
+        description = "The file of the nested settings")
+    public TestNestedSettings getNested() {
+      return nested;
     }
 
     /** Put the scale back to its default */
@@ -345,6 +364,93 @@ public class SettingsCoverageTest {
     }
   }
 
+  /** The class giving the header of test settings made from settings files, filling no section itself */
+  @SettingsHeader(key = "planitTestFileSettings", version = 1)
+  public abstract static class TestFileSettings {
+  }
+
+  /** Settings of a nested section, which code makes only through the settings holding them */
+  public static final class TestNestedSectionSettings {
+
+    /** a speed */
+    private double speed;
+
+    /** @return the speed */
+    @SettingsRead(key = "speed")
+    public double getSpeed() {
+      return speed;
+    }
+
+    /** @param speed the speed */
+    @SettingsWrite(key = "speed", level = SettingsKeyLevel.STANDARD, description = "A speed")
+    public void setSpeed(double speed) {
+      this.speed = speed;
+    }
+  }
+
+  /** Settings filling a section, made from settings files through their own class, holding a nested section */
+  @SettingsSection(key = "network", level = SettingsKeyLevel.STANDARD, description = "The network")
+  public static final class TestNetworkFileSettings extends TestFileSettings {
+
+    /** the settings of the nested section */
+    private final TestNestedSectionSettings nested = new TestNestedSectionSettings();
+
+    /**
+     * Settings made from settings files
+     *
+     * @param sources in the order they apply
+     * @return the settings
+     */
+    public static TestNetworkFileSettings createFromYaml(List<SettingsSource> sources) {
+      return new SettingsYamlLoader(FILE_SCHEMA, sources).create(TestNetworkFileSettings.class);
+    }
+
+    /** @return the settings of the nested section */
+    @SettingsSection(key = "nested", level = SettingsKeyLevel.STANDARD, description = "The nested section")
+    public TestNestedSectionSettings getNested() {
+      return nested;
+    }
+  }
+
+  /** Settings filling a section, without a static method making them from settings files */
+  @SettingsSection(key = "zoning", level = SettingsKeyLevel.STANDARD, description = "The zoning")
+  public static final class TestZoningFileSettings extends TestFileSettings {
+  }
+
+  /** Settings filling a section whose static method making them from settings files returns the header class */
+  @SettingsSection(key = "services", level = SettingsKeyLevel.STANDARD, description = "The services")
+  public static final class TestServicesFileSettings extends TestFileSettings {
+
+    /**
+     * Settings made from settings files, as the header class
+     *
+     * @param sources in the order they apply
+     * @return the settings
+     */
+    public static TestFileSettings createFromYaml(List<SettingsSource> sources) {
+      return new SettingsYamlLoader(FILE_SCHEMA, sources).create(TestServicesFileSettings.class);
+    }
+  }
+
+  /** An abstract class marked with the section its subclass fills */
+  @SettingsSection(key = "demands", level = SettingsKeyLevel.STANDARD, description = "The demands")
+  public abstract static class TestDemandsFileBaseSettings extends TestFileSettings {
+  }
+
+  /** Settings filling the section of the abstract class they extend, made from settings files through their class */
+  public static final class TestDemandsFileSettings extends TestDemandsFileBaseSettings {
+
+    /**
+     * Settings made from settings files
+     *
+     * @param sources in the order they apply
+     * @return the settings
+     */
+    public static TestDemandsFileSettings createFromYaml(List<SettingsSource> sources) {
+      return new SettingsYamlLoader(FILE_SCHEMA, sources).create(TestDemandsFileSettings.class);
+    }
+  }
+
   /** A key annotation of the tests' own, known to the checks by its mark alone */
   @MarksMethodChangingSettings
   @Retention(RetentionPolicy.RUNTIME)
@@ -358,6 +464,10 @@ public class SettingsCoverageTest {
   @Target(ElementType.METHOD)
   public @interface TestSection {
   }
+
+  /** the schema of the test settings made from settings files */
+  private static final SettingsSchema FILE_SCHEMA = new SettingsSchema(TestNetworkFileSettings.class,
+      TestZoningFileSettings.class, TestServicesFileSettings.class, TestDemandsFileBaseSettings.class);
 
   /**
    * The annotation types declared in the package of a class, read from the folder of its compiled classes, as the tests
@@ -488,6 +598,38 @@ public class SettingsCoverageTest {
         SettingsCoverage.findKeysAndSectionsOverriddenBySettingsClasses(broken));
     assertEquals(List.of("TestBrokenYamlKeyedSettings#isCounting()"),
         SettingsCoverage.findMethodsOfYamlKeyedClassesNotKeysOrSections(broken));
+  }
+
+  /**
+   * The four checks of the YAML keyed split run together: a split kept so has nothing reported, and each break is
+   * reported once, in the order of the checks, by the class or method breaking it
+   */
+  @Test
+  public void yamlKeyedSplitProblemsFoundTogether() {
+    var kept = Map.<Class<?>, Class<?>>of(TestSettingsOfYamlKeyedClass.class, TestYamlKeyedSettings.class);
+    assertEquals(List.of(), SettingsCoverage.findYamlKeyedSplitProblems(kept));
+
+    var broken = Map.<Class<?>, Class<?>>of(TestBrokenSettingsOfYamlKeyedClass.class,
+        TestBrokenYamlKeyedSettings.class, TestHolderOfNothingSettings.class, TestYamlKeyedSettings.class);
+    var problems = SettingsCoverage.findYamlKeyedSplitProblems(broken);
+    assertEquals(4, problems.size());
+    assertTrue(problems.get(0).endsWith("TestHolderOfNothingSettings"));
+    assertTrue(problems.get(1).endsWith("TestBrokenSettingsOfYamlKeyedClass#setSize(int)"));
+    assertTrue(problems.get(2).endsWith("TestBrokenSettingsOfYamlKeyedClass#setCount(int)"));
+    assertTrue(problems.get(3).endsWith("TestBrokenYamlKeyedSettings#isCounting()"));
+  }
+
+  /**
+   * Every settings class filling a section of the schema has a public static createFromYaml returning its own class: a
+   * class without it, or whose method returns the header class, is reported, while the settings of a nested section
+   * and an abstract class marked with the section its subclass fills are left out
+   */
+  @Test
+  public void settingsClassesWithoutCreateFromYamlReported() {
+    var coverage = SettingsCoverage.of(TestNetworkFileSettings.class, TestZoningFileSettings.class,
+        TestServicesFileSettings.class, TestDemandsFileBaseSettings.class, TestDemandsFileSettings.class);
+    assertEquals(List.of("TestServicesFileSettings", "TestZoningFileSettings"),
+        coverage.findSettingsClassesWithoutCreateFromYaml(FILE_SCHEMA));
   }
 
   /**

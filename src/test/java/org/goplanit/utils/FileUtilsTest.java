@@ -4,6 +4,8 @@ import org.goplanit.utils.misc.FileUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 
@@ -33,5 +35,13 @@ public class FileUtilsTest {
   @Test
   public void testResolveAgainstFolderRefusesNonPath() {
     assertThrows(InvalidPathException.class, () -> FileUtils.resolveAgainstFolder("a\0b", tempDir));
+  }
+
+  /** Text written to a file in folders that are not there yet creates the folders */
+  @Test
+  public void testWriteStringCreatingParentDirectories() throws IOException {
+    var file = tempDir.resolve("a/b/settings.yaml");
+    assertEquals(file, FileUtils.writeStringCreatingParentDirectories(file, "name: Sydney\n"));
+    assertEquals("name: Sydney\n", Files.readString(file));
   }
 }
