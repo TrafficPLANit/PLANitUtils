@@ -15,7 +15,11 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.time.format.DateTimeParseException;
 import java.util.Map;
+import java.util.function.BiFunction;
 import java.util.function.Function;
 
 /**
@@ -30,17 +34,32 @@ public class TypeConversionUtil {
    * Parsers of the types {@link #fromString(String, Class, Path)} reads straight from text, keyed by class, a wrapper
    * class standing for its primitive type. Each throws an {@code IllegalArgumentException} for text that does not fit
    */
-  private static final Map<Class<?>, Function<String, Object>> TEXT_PARSERS = Map.of(
-      String.class, text -> text,
-      Character.class, TypeConversionUtil::toCharacter,
-      Boolean.class, TypeConversionUtil::toBooleanStrictly,
-      Integer.class, Integer::valueOf,
-      Long.class, Long::valueOf,
-      Short.class, Short::valueOf,
-      Byte.class, Byte::valueOf,
-      Double.class, Double::valueOf,
-      Float.class, Float::valueOf,
-      Number.class, TypeConversionUtil::toNumber);
+  private static final Map<Class<?>, Function<String, Object>> TEXT_PARSERS = Map.ofEntries(
+      Map.entry(String.class, text -> text),
+      Map.entry(Character.class, TypeConversionUtil::toCharacter),
+      Map.entry(Boolean.class, TypeConversionUtil::toBooleanStrictly),
+      Map.entry(Integer.class, Integer::valueOf),
+      Map.entry(Long.class, Long::valueOf),
+      Map.entry(Short.class, Short::valueOf),
+      Map.entry(Byte.class, Byte::valueOf),
+      Map.entry(Double.class, Double::valueOf),
+      Map.entry(Float.class, Float::valueOf),
+      Map.entry(Number.class, TypeConversionUtil::toNumber),
+      Map.entry(CoordinateReferenceSystem.class, TypeConversionUtil::toCoordinateReferenceSystem),
+      /* throws an IllegalArgumentException for a pattern Java does not accept */
+      Map.entry(DecimalFormat.class, DecimalFormat::new),
+      Map.entry(TimeUnit.class, TimeUnit::fromUnitTypeName),
+      Map.entry(LocalTime.class, TypeConversionUtil::toLocalTime));
+
+  /**
+   * Parsers of the types {@link #fromString(String, Class, Path)} reads from text naming a file or location, which a
+   * relative path is read against the folder for. Each throws an {@code IllegalArgumentException} for text that does
+   * not fit
+   */
+  private static final Map<Class<?>, BiFunction<String, Path, Object>> PATH_PARSERS = Map.of(
+      Path.class, FileUtils::resolveAgainstFolder,
+      File.class, (text, folder) -> FileUtils.resolveAgainstFolder(text, folder).toFile(),
+      URL.class, TypeConversionUtil::toUrl);
 
   /** the text standing for the largest value of a whole number type, such as {@link Integer#MAX_VALUE} for an int */
   private static final String MAX_TEXT = "max";
@@ -75,6 +94,51 @@ public class TypeConversionUtil {
   private static Character toCharacter(String text) {
     ExceptionUtils.throwIllegalArgumentIf(text.length() != 1, "'%s' is not one character", text);
     return text.charAt(0);
+  }
+
+  /**
+   * Text naming a location as a URL: a URL with a scheme as written, any other text as a path, read against the folder
+   * when it is relative
+   *
+   * @param text to convert
+   * @param folder to read a relative path against
+   * @return the URL
+   * @throws IllegalArgumentException when the text gives a scheme Java knows no protocol of
+   */
+  private static URL toUrl(String text, Path folder) {
+    try {
+      return UriUtils.fromUriOrPath(text, folder).toURL();
+    } catch (MalformedURLException e) {
+      throw new IllegalArgumentException(String.format("'%s' is no URL of a known protocol", text), e);
+    }
+  }
+
+  /**
+   * The coordinate reference system of a code, such as {@code EPSG:28356}
+   *
+   * @param code of the system
+   * @return the system
+   * @throws IllegalArgumentException when no system has the code
+   */
+  private static CoordinateReferenceSystem toCoordinateReferenceSystem(String code) {
+    var crs = PlanitCrsUtils.createCoordinateReferenceSystemWithoutWarning(code);
+    ExceptionUtils.throwIllegalArgumentIf(crs == null, "No coordinate reference system has the code %s", code);
+    return crs;
+  }
+
+  /**
+   * Text of a clock time, such as {@code 06:00} or {@code 06:00:30}, as that time of the day
+   *
+   * @param text to convert
+   * @return the time of the day
+   * @throws IllegalArgumentException when the text is no clock time
+   */
+  private static LocalTime toLocalTime(String text) {
+    try {
+      return LocalTime.parse(text);
+    } catch (DateTimeParseException e) {
+      throw new IllegalArgumentException(String.format("'%s' is no clock time, such as 06:00 or 06:00:30", text), e);
+    }
   }
 
 
@@ -168,7 +232,8 @@ public class TypeConversionUtil {
    * reflection, that a value read from a file is passed to. It takes text, the primitive types and their wrappers,
    * {@code Number} (a Long for a whole number, otherwise a Double), enums by the exact name of a constant,
    * {@code Path} and {@code File}, {@code URL}, a coordinate reference system by its code, a decimal format by its
-   * pattern and a time unit by the name of its unit type. {@code max} is the largest value of a whole number type,
+   * pattern, a time unit by the name of its unit type and a clock time, such as {@code 06:00} or {@code 06:00:30}, as a
+   * {@code LocalTime}. {@code max} is the largest value of a whole number type,
    * such as {@link Integer#MAX_VALUE} for an int. A path, and a URL without a scheme, is read against the folder when
    * it is relative, so a file can name other files relative to itself. It is strict: only true and false are booleans
    * ({@link #toBooleanStrictly(String)}), and {@code ramp_meter} is not {@code RAMP_METER}. For example:
@@ -195,30 +260,9 @@ public class TypeConversionUtil {
     if (type.isEnum()) {
       return (T) toEnumConstant(text, type);
     }
-    if (type == Path.class) {
-      return (T) FileUtils.resolveAgainstFolder(text, folder);
-    }
-    if (type == File.class) {
-      return (T) FileUtils.resolveAgainstFolder(text, folder).toFile();
-    }
-    if (type == URL.class) {
-      try {
-        return (T) UriUtils.fromUriOrPath(text, folder).toURL();
-      } catch (MalformedURLException e) {
-        throw new IllegalArgumentException(String.format("'%s' is no URL of a known protocol", text), e);
-      }
-    }
-    if (type == CoordinateReferenceSystem.class) {
-      var crs = PlanitCrsUtils.createCoordinateReferenceSystemWithoutWarning(text);
-      ExceptionUtils.throwIllegalArgumentIf(crs == null, "No coordinate reference system has the code %s", text);
-      return (T) crs;
-    }
-    if (type == DecimalFormat.class) {
-      /* throws an IllegalArgumentException for a pattern Java does not accept */
-      return (T) new DecimalFormat(text);
-    }
-    if (type == TimeUnit.class) {
-      return (T) TimeUnit.fromUnitTypeName(text);
+    var pathParser = PATH_PARSERS.get(type);
+    if (pathParser != null) {
+      return (T) pathParser.apply(text, folder);
     }
     var boxedType = ReflectionUtils.getBoxedClass(type);
     if (MAX_TEXT.equals(text) && WHOLE_NUMBER_MAXIMA.containsKey(boxedType)) {
@@ -227,6 +271,18 @@ public class TypeConversionUtil {
     var parser = TEXT_PARSERS.get(boxedType);
     ExceptionUtils.throwIllegalArgumentIf(parser == null, "Text does not convert to a %s", type.getName());
     return (T) parser.apply(text);
+  }
+
+  /**
+   * Whether {@link #fromString(String, Class, Path)} converts text to a type, so a mistake in code, such as a method
+   * taking a type no text converts to, can be found before any text is read
+   *
+   * @param type to check, which can be primitive
+   * @return true when text converts to the type
+   */
+  public static boolean isConvertibleFromString(Class<?> type) {
+    return type.isEnum() || PATH_PARSERS.containsKey(type)
+        || TEXT_PARSERS.containsKey(ReflectionUtils.getBoxedClass(type));
   }
 
   /**
@@ -264,6 +320,9 @@ public class TypeConversionUtil {
     }
     if (value instanceof TimeUnit) {
       return ((TimeUnit) value).getUnitType().name();
+    }
+    if (value instanceof LocalTime) {
+      return DateTimeFormatter.ISO_LOCAL_TIME.format((LocalTime) value);
     }
     ExceptionUtils.throwIllegalArgumentIf(!(value instanceof Number) && !TEXT_PARSERS.containsKey(value.getClass()),
         "A %s is not given as text", value.getClass().getName());

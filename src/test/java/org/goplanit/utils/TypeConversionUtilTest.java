@@ -14,6 +14,8 @@ import java.net.MalformedURLException;
 import java.net.URL;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
+import java.time.LocalTime;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -105,6 +107,33 @@ public class TypeConversionUtilTest {
     assertEquals("SECOND", TypeConversionUtil.toString(Unit.SECOND));
     assertThrows(IllegalArgumentException.class, () -> TypeConversionUtil.fromString("KM", TimeUnit.class, tempDir));
     assertThrows(IllegalArgumentException.class, () -> TypeConversionUtil.fromString("DAY", TimeUnit.class, tempDir));
+  }
+
+  /**
+   * A clock time is read from text such as 06:00 or 06:00:30 and written with its seconds, reading back as the same
+   * time; text that is no clock time is refused
+   */
+  @Test
+  public void testFromStringClockTime() {
+    assertEquals(LocalTime.of(6, 0), TypeConversionUtil.fromString("06:00", LocalTime.class, tempDir));
+    assertEquals(LocalTime.of(6, 0, 30), TypeConversionUtil.fromString("06:00:30", LocalTime.class, tempDir));
+    assertEquals("06:00:00", TypeConversionUtil.toString(LocalTime.of(6, 0)));
+    assertEquals(LocalTime.of(9, 59, 59),
+        TypeConversionUtil.fromString(TypeConversionUtil.toString(LocalTime.of(9, 59, 59)), LocalTime.class, tempDir));
+    assertThrows(IllegalArgumentException.class, () -> TypeConversionUtil.fromString("6am", LocalTime.class, tempDir));
+    assertThrows(IllegalArgumentException.class,
+        () -> TypeConversionUtil.fromString("25:00", LocalTime.class, tempDir));
+  }
+
+  /** The types text converts to are told apart from those it does not, before any text is converted */
+  @Test
+  public void testIsConvertibleFromString() {
+    for (var type : List.of(String.class, int.class, Long.class, TestKind.class, Path.class, URL.class,
+        CoordinateReferenceSystem.class, TimeUnit.class, LocalTime.class)) {
+      assertTrue(TypeConversionUtil.isConvertibleFromString(type), type.getName());
+    }
+    assertFalse(TypeConversionUtil.isConvertibleFromString(Object.class));
+    assertFalse(TypeConversionUtil.isConvertibleFromString(List.class));
   }
 
   /**

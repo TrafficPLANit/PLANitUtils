@@ -118,11 +118,7 @@ public class ReflectionUtils {
       }      
         
       /* instance */
-      try {
-        createdInstance = constructor.newInstance(constructorParameters);
-      } catch (Exception e) {
-        throw new PlanItRunTimeException("Unable to create instance of type: "+ className, e);
-      }
+      createdInstance = createInstance(constructor, constructorParameters);
     } else {
       
       /* instance */
@@ -422,6 +418,28 @@ public class ReflectionUtils {
       throw new PlanItRunTimeException("%s failed", e.getCause(), method);
     } catch (IllegalAccessException e) {
       throw new PlanItRunTimeException("%s cannot be called", e, method);
+    }
+  }
+
+  /**
+   * Make an instance through a constructor found at run time, for code holding the constructor already, such as one
+   * found through the annotations of its parameters. Unlike {@link #createInstance(String, Object...)}, which looks
+   * the constructor up by the classes of the arguments, it takes arguments of a primitive parameter type boxed, and of
+   * a parameter type they only extend or implement
+   *
+   * @param <T> type of the instance
+   * @param constructor to call
+   * @param arguments to call it with
+   * @return the instance
+   * @throws PlanItRunTimeException naming the constructor, when it cannot be called or fails
+   */
+  public static <T> T createInstance(Constructor<T> constructor, Object... arguments) {
+    try {
+      return constructor.newInstance(arguments);
+    } catch (InvocationTargetException e) {
+      throw new PlanItRunTimeException("%s failed", e.getCause(), constructor);
+    } catch (InstantiationException | IllegalAccessException e) {
+      throw new PlanItRunTimeException("%s cannot be called", e, constructor);
     }
   }
 }
