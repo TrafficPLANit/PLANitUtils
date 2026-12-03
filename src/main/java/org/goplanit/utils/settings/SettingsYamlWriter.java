@@ -6,7 +6,7 @@ import org.goplanit.utils.misc.CollectionUtils;
 import org.goplanit.utils.misc.FileUtils;
 import org.goplanit.utils.misc.StringUtils;
 import org.goplanit.utils.reflection.ReflectionUtils;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
+import org.goplanit.utils.settings.annotations.NestedSettingsKey;
 import org.goplanit.utils.settings.annotations.SettingsKeyEffect;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
 import org.goplanit.utils.settings.annotations.SettingsRead;
@@ -23,6 +23,7 @@ import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 /**
@@ -72,12 +73,17 @@ import java.util.stream.Collectors;
  * </p>
  * <p>
  * With descriptions, the header line has a comment above it saying it gives the kind of the settings and the version of
- * their keys. Settings filling no section have every key of their class at the top level. A key naming the settings
- * file of nested settings ({@link SettingsFileReference}) is always written, as the name of a file of their own: the
- * name of the file written without its extension, then {@code _}, the key and {@code .yaml}, such as
- * {@code zoning: intermodal_zoning.yaml} in {@code intermodal.yaml}. {@link #write()} writes that file next to the file
- * naming it, so the files read back give the same settings, and settings with nested settings written into one folder
- * keep their own files, while {@link #toString()} gives the text of the naming file only.
+ * their keys. Settings filling no section have every key of their class at the top level. Settings filling a section
+ * whose nested settings, read with the same schema, share every value at the top level
+ * ({@link SettingsSchema#getNestedSettingsTakingTopLevelKeysOf(Object)}) are written as one file: those keys once at
+ * the top level, read from the first of them, and under each key giving nested settings ({@link NestedSettingsKey})
+ * their section's keys, as in a file of their own, nested settings with no key to write left out. Otherwise such a key
+ * is always written, as the name of a file of their own: the name of the file written without its extension, then
+ * {@code _}, the key and {@code .yaml}, such as {@code zoning: intermodal_zoning.yaml} in {@code intermodal.yaml}.
+ * {@link #write()} writes that file next to the file naming it, so the files read back give the same settings, and
+ * settings with nested settings written into one folder keep their own files, while {@link #toString()} gives the
+ * text of the naming file only. One file is written only when every nested settings shares those values, so no value
+ * of one of them is lost.
  * </p>
  *
  * @author markr
@@ -167,26 +173,26 @@ public final class SettingsYamlWriter {
   }
 
   /**
-   * The settings of a nested section, through its getter
+   * The settings of a nested section, or nested settings, through their getter
    *
-   * @param sectionGetter of the nested section
-   * @param settings holding the nested section, null for none, as when there are no defaults to compare with
-   * @return the settings of the nested section, null when there are no settings to read
+   * @param sectionGetter of the nested section or nested settings
+   * @param settings holding them, null for none, as when there are no defaults to compare with
+   * @return the settings of the nested section or the nested settings, null when there are no settings to read
    */
   private static Object readNestedSectionOf(Method sectionGetter, Object settings) {
     return settings == null ? null : ReflectionUtils.invoke(sectionGetter, settings);
   }
 
   /**
-   * The plain value of a value of a converter's type
+   * The raw value of a value of a converter's type
    *
    * @param <T> type converted
    * @param converter of the type
    * @param value of the type
-   * @return the plain value the converter gives
+   * @return the raw value the converter gives
    */
-  private static <T> Object toPlainValueOf(SettingsValueConverter<T> converter, Object value) {
-    return converter.toPlainValue(converter.getValueType().cast(value));
+  private static <T> Object toRawValueOf(SettingsValueConverter<T> converter, Object value) {
+    return converter.toRawValue(converter.getValueType().cast(value));
   }
 
   /** the layout of the text */
@@ -208,109 +214,115 @@ public final class SettingsYamlWriter {
   private final List<SettingsYamlWriter> nestedSettingsWriters = new ArrayList<>();
 
   /**
-   * The plain value of a value of a type the method of a key takes, from which the loader makes an equal value
+   * true when the nested settings the keys giving nested settings give are written inline, in this one file, false
+   * when each is written to a file of its own that the key names
+   */
+  private final boolean nestedSettingsWrittenInline;
+
+  /**
+   * The raw value of a value of a type the method of a key takes, from which the loader makes an equal value
    *
    * @param value to write, not null
    * @param type declared by the method, which can have type arguments
    * @return text, a list, or a map
    */
-  private Object toPlainValue(Object value, Type type) {
+  private Object toRawValue(Object value, Type type) {
     var rawClass = ReflectionUtils.getRawClass(type);
     var converter = schema.findConverter(rawClass);
     if (converter != null) {
-      return toPlainValueOf(converter, value);
+      return toRawValueOf(converter, value);
     }
     if (value instanceof UserOverride) {
-      return toPlainOverride((UserOverride<?>) value, ReflectionUtils.getTypeArgument(type, 0));
+      return toRawOverride((UserOverride<?>) value, ReflectionUtils.getTypeArgument(type, 0));
     }
     if (rawClass.isArray()) {
-      return toPlainValues(CollectionUtils.toList(value), rawClass.getComponentType());
+      return toRawValues(CollectionUtils.toList(value), rawClass.getComponentType());
     }
     if (value instanceof Collection) {
-      return toPlainValues((Collection<?>) value, ReflectionUtils.getTypeArgument(type, 0));
+      return toRawValues((Collection<?>) value, ReflectionUtils.getTypeArgument(type, 0));
     }
     if (value instanceof Map) {
-      return toPlainMap((Map<?, ?>) value, ReflectionUtils.getTypeArgument(type, 1));
+      return toRawMap((Map<?, ?>) value, ReflectionUtils.getTypeArgument(type, 1));
     }
     if (SettingsKeyIndex.of(value.getClass()).hasKeys()) {
-      return toPlainSection(value);
+      return toRawSection(value);
     }
     return TypeConversionUtil.toString(value);
   }
 
   /**
-   * The plain value of an override: that of its value, or {@code {value: ..., reason: ...}} when it has a reason
+   * The raw value of an override: that of its value, or {@code {value: ..., reason: ...}} when it has a reason
    *
    * @param override to write
    * @param valueType declared for its value
-   * @return the plain value
+   * @return the raw value
    */
-  private Object toPlainOverride(UserOverride<?> override, Type valueType) {
-    var plainValue = toPlainValue(override.getValue(), valueType);
+  private Object toRawOverride(UserOverride<?> override, Type valueType) {
+    var rawValue = toRawValue(override.getValue(), valueType);
     if (!override.hasReason()) {
-      return plainValue;
+      return rawValue;
     }
     var fields = new LinkedHashMap<String, Object>();
-    fields.put(UserOverride.VALUE_FIELD, plainValue);
+    fields.put(UserOverride.VALUE_FIELD, rawValue);
     fields.put(UserOverride.REASON_FIELD, override.getReason());
     return fields;
   }
 
   /**
-   * The plain values of values of one type, in order
+   * The raw values of values of one type, in order
    *
    * @param values to write
    * @param entryType declared for each value
-   * @return the plain values
+   * @return the raw values
    */
-  private List<Object> toPlainValues(Collection<?> values, Type entryType) {
-    return values.stream().map(value -> toPlainValue(value, entryType)).collect(Collectors.toList());
+  private List<Object> toRawValues(Collection<?> values, Type entryType) {
+    return values.stream().map(value -> toRawValue(value, entryType)).collect(Collectors.toList());
   }
 
   /**
-   * The plain map of a map, each key as text
+   * The raw value of a map, each key as text
    *
    * @param map to write
    * @param valueType declared for each value
-   * @return the plain map, in the order of the map
+   * @return the raw value, keys with values in the order of the map
    */
-  private Map<String, Object> toPlainMap(Map<?, ?> map, Type valueType) {
-    var plainMap = new LinkedHashMap<String, Object>();
-    map.forEach((key, value) -> plainMap.put(TypeConversionUtil.toString(key), toPlainValue(value, valueType)));
-    return plainMap;
+  private Map<String, Object> toRawMap(Map<?, ?> map, Type valueType) {
+    var rawMap = new LinkedHashMap<String, Object>();
+    map.forEach((key, value) -> rawMap.put(TypeConversionUtil.toString(key), toRawValue(value, valueType)));
+    return rawMap;
   }
 
   /**
-   * The plain value of a small section, the value of a key: its keys that have a value, in writing order
+   * The raw value of a small section, the value of a key: its keys that have a value, in writing order
    *
    * @param section to write
-   * @return the keys with their plain values
+   * @return the keys with their raw values
    */
-  private Map<String, Object> toPlainSection(Object section) {
+  private Map<String, Object> toRawSection(Object section) {
     var index = SettingsKeyIndex.of(section.getClass());
     var fields = new LinkedHashMap<String, Object>();
     for (var key : index.getSectionEntryKeysInWritingOrder()) {
       var sectionGetter = index.findSectionGetter(key);
-      var plainValue = sectionGetter != null ? toPlainSection(readNestedSectionOf(sectionGetter, section)) :
-          toPlainValueOfKey(section, index, key);
-      if (plainValue != null) {
-        fields.put(key, plainValue);
+      var rawValue = sectionGetter != null ? toRawSection(readNestedSectionOf(sectionGetter, section)) :
+          toRawValueOfKey(section, index, key);
+      if (rawValue != null) {
+        fields.put(key, rawValue);
       }
     }
     return fields;
   }
 
   /**
-   * The plain value of a key of settings, read whole through its getter: the value of a replacing key, the entries of
+   * The raw value of a key of settings, read whole through its getter: the value of a replacing key, the entries of
    * an adding key, the values of a map by id being its entries, and the map of a putting key
    *
    * @param settings to read
    * @param index of the keys of the settings
    * @param key to write
-   * @return the plain value, null when the key has no value
+   * @return the raw value, null when the key has no value
    * @throws PlanItRunTimeException when the key has no getter
    */
-  private Object toPlainValueOfKey(Object settings, SettingsKeyIndex index, String key) {
+  private Object toRawValueOfKey(Object settings, SettingsKeyIndex index, String key) {
     var value = index.readValue(settings, key);
     if (value == null) {
       return null;
@@ -320,18 +332,20 @@ public final class SettingsYamlWriter {
     switch (write.getAnnotation(SettingsWrite.class).effect()) {
     case ADD_EACH:
       var entries = value instanceof Map ? ((Map<?, ?>) value).values() : CollectionUtils.toList(value);
-      return toPlainValues(entries, types[0]);
+      return toRawValues(entries, types[0]);
     case PUT_EACH:
-      return toPlainMap((Map<?, ?>) value, types[1]);
+      return toRawMap((Map<?, ?>) value, types[1]);
     default:
-      return toPlainValue(value, types[0]);
+      return toRawValue(value, types[0]);
     }
   }
 
   /**
    * Verify whether a key or nested section of settings is written. Of every key, a key is written when it has a
    * value, or when descriptions are written, to be commented out; of the keys differing from defaults, when its value
-   * differs from theirs. A nested section is written when it has a key to write
+   * differs from theirs. A nested section is written when it has a key to write. A key giving nested settings is
+   * always written, as the name of their file, and, with the nested settings written inline, when they have a key to
+   * write
    *
    * @param settings holding the key or nested section
    * @param defaults fresh settings of the same class to compare with, null to write every key
@@ -340,19 +354,25 @@ public final class SettingsYamlWriter {
    * @return true when it is written, false otherwise
    */
   private boolean isWritten(Object settings, Object defaults, SettingsKeyIndex index, String key) {
+    var nestedSettingsGetter = index.findNestedSettingsGetter(key);
+    if (nestedSettingsGetter != null) {
+      return !nestedSettingsWrittenInline || hasKeysToWrite(readNestedSectionOf(nestedSettingsGetter, settings),
+          readNestedSectionOf(nestedSettingsGetter, defaults));
+    }
     var sectionGetter = index.findSectionGetter(key);
     if (sectionGetter != null) {
       return hasKeysToWrite(readNestedSectionOf(sectionGetter, settings), readNestedSectionOf(sectionGetter, defaults));
     }
-    var plainValue = toPlainValueOfKey(settings, index, key);
+    var rawValue = toRawValueOfKey(settings, index, key);
     if (defaults == null) {
-      return plainValue != null || withDescriptions;
+      return rawValue != null || withDescriptions;
     }
-    return plainValue != null && !plainValue.equals(toPlainValueOfKey(defaults, index, key));
+    return rawValue != null && !rawValue.equals(toRawValueOfKey(defaults, index, key));
   }
 
   /**
-   * Verify whether the settings of a section have a key to write, of their own or in a nested section
+   * Verify whether the settings of a section have a key to write: of their own, a key giving nested settings, or one
+   * in a nested section
    *
    * @param settings of the section
    * @param defaults fresh settings of the same class to compare with, null to write every key
@@ -365,20 +385,48 @@ public final class SettingsYamlWriter {
   }
 
   /**
+   * Verify whether settings share every value at their top level, as written: the values their constructors took and
+   * their keys at the top level
+   *
+   * @param settingsToCompare of classes sharing the class giving the header, so taking the same keys at the top level
+   * @return true when every one of them gives the same values as the first
+   */
+  private boolean shareTopLevelValues(List<Object> settingsToCompare) {
+    var first = settingsToCompare.get(0);
+    var firstIndex = SettingsKeyIndex.of(first.getClass());
+    for (var other : settingsToCompare.subList(1, settingsToCompare.size())) {
+      var otherIndex = SettingsKeyIndex.of(other.getClass());
+      for (var key : firstIndex.getTopLevelValueKeys()) {
+        if (!otherIndex.getTopLevelValueKeys().contains(key) || !Objects.equals(
+            readTopLevelValueText(first, firstIndex, key), readTopLevelValueText(other, otherIndex, key))) {
+          return false;
+        }
+      }
+      for (var key : firstIndex.getTopLevelKeysInWritingOrder()) {
+        if (firstIndex.findWrite(key) != null && (otherIndex.findWrite(key) == null || !Objects.equals(
+            toRawValueOfKey(first, firstIndex, key), toRawValueOfKey(other, otherIndex, key)))) {
+          return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  /**
    * Add a key, with the lines describing it above it when descriptions are written
    *
    * @param key to add
    * @param descriptionLines of the key
-   * @param plainValue of the key, null to add it commented out
+   * @param rawValue of the key, null to add it commented out
    */
-  private void addKey(String key, List<String> descriptionLines, Object plainValue) {
+  private void addKey(String key, List<String> descriptionLines, Object rawValue) {
     if (withDescriptions) {
       descriptionLines.forEach(yaml::addComment);
     }
-    if (plainValue == null) {
+    if (rawValue == null) {
       yaml.addCommentedOutKey(key);
     } else {
-      yaml.addEntry(key, plainValue);
+      yaml.addEntry(key, rawValue);
     }
   }
 
@@ -401,25 +449,27 @@ public final class SettingsYamlWriter {
 
   /**
    * Add a key naming the settings file of nested settings, the file next to the file written, named after it followed
-   * by the key, keeping a writer of the nested settings to write that file
+   * by the key, keeping a writer of the nested settings to write that file with their schema
+   * ({@link SettingsSchema#getSchemaOfNestedSettings(Object)}), so it starts with their header
    *
    * @param key naming the file
-   * @param fileReferenceGetter of the nested settings
+   * @param nestedSettingsGetter of the nested settings
    * @param settings holding the nested settings
    */
-  private void addFileReference(String key, Method fileReferenceGetter, Object settings) {
+  private void addNestedSettingsFile(String key, Method nestedSettingsGetter, Object settings) {
     var nestedSettingsFile = file.resolveSibling(FileUtils.getFileNameWithoutExtension(file.getFileName().toString())
         + NESTED_SETTINGS_FILE_NAME_SEPARATOR + key + NESTED_SETTINGS_FILE_EXTENSION);
-    addKey(key, List.of(fileReferenceGetter.getAnnotation(SettingsFileReference.class).description()),
+    addKey(key, List.of(nestedSettingsGetter.getAnnotation(NestedSettingsKey.class).description()),
         nestedSettingsFile.getFileName().toString());
-    nestedSettingsWriters.add(new SettingsYamlWriter(schema, ReflectionUtils.invoke(fileReferenceGetter, settings),
+    var nestedSettings = ReflectionUtils.invoke(nestedSettingsGetter, settings);
+    nestedSettingsWriters.add(new SettingsYamlWriter(schema.getSchemaOfNestedSettings(nestedSettings), nestedSettings,
         content, withDescriptions, nestedSettingsFile));
   }
 
   /**
    * Add the keys of settings that are written: their keys at the top level, or the keys and nested sections of a
-   * section, in writing order, under a heading per level when descriptions are written. A key naming the file of nested
-   * settings is always written
+   * section, in writing order, under a heading per level when descriptions are written. A key giving nested settings
+   * names their file, or, with the nested settings written inline, holds their section's keys
    *
    * @param settings to add the keys of
    * @param defaults fresh settings of the same class to compare with, null to write every key
@@ -429,19 +479,22 @@ public final class SettingsYamlWriter {
     var index = SettingsKeyIndex.of(settings.getClass());
     SettingsKeyLevel headedLevel = null;
     for (var key : atTopLevel ? index.getTopLevelKeysInWritingOrder() : index.getSectionEntryKeysInWritingOrder()) {
-      var fileReferenceGetter = index.findFileReferenceGetter(key);
-      if (fileReferenceGetter == null && !isWritten(settings, defaults, index, key)) {
+      if (!isWritten(settings, defaults, index, key)) {
         continue;
       }
       if (withDescriptions && index.getLevel(key) != headedLevel) {
         headedLevel = index.getLevel(key);
         yaml.addComment(headingOf(headedLevel));
       }
+      var nestedSettingsGetter = index.findNestedSettingsGetter(key);
       var sectionGetter = index.findSectionGetter(key);
-      if (fileReferenceGetter != null) {
-        addFileReference(key, fileReferenceGetter, settings);
+      if (nestedSettingsGetter != null && nestedSettingsWrittenInline) {
+        addSection(key, nestedSettingsGetter.getAnnotation(NestedSettingsKey.class).description(),
+            readNestedSectionOf(nestedSettingsGetter, settings), readNestedSectionOf(nestedSettingsGetter, defaults));
+      } else if (nestedSettingsGetter != null) {
+        addNestedSettingsFile(key, nestedSettingsGetter, settings);
       } else if (sectionGetter == null) {
-        addKey(key, describeYamlKey(index.findWrite(key)), toPlainValueOfKey(settings, index, key));
+        addKey(key, describeYamlKey(index.findWrite(key)), toRawValueOfKey(settings, index, key));
       } else {
         addSection(key, sectionGetter.getAnnotation(SettingsSection.class).description(),
             readNestedSectionOf(sectionGetter, settings), readNestedSectionOf(sectionGetter, defaults));
@@ -477,10 +530,17 @@ public final class SettingsYamlWriter {
     var topLevelIndex = SettingsKeyIndex.of(topLevelSettings.getClass());
     var index = SettingsKeyIndex.of(settings.getClass());
     var defaults = content == SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS ?
-        index.createSettings(key -> readTopLevelValueText(topLevelSettings, topLevelIndex, key)) : null;
+        index.createSettings(key -> topLevelIndex.readValue(topLevelSettings, key)) : null;
     Map<String, Object> defaultSections = defaults == null ? Map.of() : schema.getSectionSettingsOf(defaults);
     var topLevelDefaults =
         defaults == null || sections.isEmpty() ? defaults : defaultSections.get(sectionKeys.get(0));
+    /* nested settings sharing every value at the top level are written inline, those keys written once, from the
+     * first of them; otherwise each to a file of its own */
+    var nestedSettings = schema.getNestedSettingsTakingTopLevelKeysOf(settings);
+    this.nestedSettingsWrittenInline = !nestedSettings.isEmpty() && shareTopLevelValues(nestedSettings);
+    var topLevelKeySettings = nestedSettingsWrittenInline ? nestedSettings.get(0) : topLevelSettings;
+    var topLevelKeyDefaults = !nestedSettingsWrittenInline || defaults == null ? topLevelDefaults :
+        schema.getNestedSettingsTakingTopLevelKeysOf(defaults).get(0);
     if (withDescriptions) {
       yaml.addComment(HEADER_DESCRIPTION);
     }
@@ -491,7 +551,7 @@ public final class SettingsYamlWriter {
         addKey(topLevelValue.key(), List.of(topLevelValue.description()), text);
       }
     }
-    addKeys(topLevelSettings, topLevelDefaults, true);
+    addKeys(topLevelKeySettings, topLevelKeyDefaults, true);
     for (var key : sectionKeys) {
       if (hasKeysToWrite(sections.get(key), defaultSections.get(key))) {
         addSection(key, schema.getSection(key).description(), sections.get(key), defaultSections.get(key));

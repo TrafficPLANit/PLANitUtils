@@ -1,36 +1,26 @@
 package org.goplanit.utils;
 
-import org.goplanit.utils.SettingsYamlLoaderTest.TestCrsAndFormatSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestFlatHolderSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestFlatNestedSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestFlatSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestKind;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestLanes;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestOrderFirstSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestOrderHolderSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestOrderSecondSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestOtherSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestRange;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestRangeConverter;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestTopLevelHolderSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestTopLevelNetworkSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestTopLevelTransportSettings;
-import org.goplanit.utils.SettingsYamlLoaderTest.TestSettings;
+import org.goplanit.utils.containers.RawValueUtils;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.geo.PlanitCrsUtils;
+import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.goplanit.utils.settings.*;
 import org.goplanit.utils.settings.SettingsFileContentType;
 import org.goplanit.utils.settings.SettingsYamlLoader;
 import org.goplanit.utils.settings.annotations.SettingsTopLevelValue;
+import org.goplanit.utils.unit.DurationWithUnit;
+import org.goplanit.utils.unit.Unit;
 import org.goplanit.utils.yaml.SimpleYamlReader;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Envelope;
 
 import java.io.IOException;
 import java.net.URL;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.text.DecimalFormat;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -39,17 +29,18 @@ import java.util.stream.Collectors;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests of {@link SettingsYamlWriter}: settings written out as YAML text, every key or only those differing from fresh
  * settings, with descriptions or without, and read back by {@link SettingsYamlLoader} into equal settings, one test
- * per scenario of the settings-config-files spec, on the settings classes of {@link SettingsYamlLoaderTest}
+ * per scenario of the settings-config-files spec, on the settings classes of {@link SettingsTestFixtures}
  *
  * @author markr
  */
-public class SettingsYamlWriterTest {
+public class SettingsYamlWriterTest extends SettingsTestFixtures {
 
   /**
    * Settings filling no section themselves, holding the test settings and passing the country they are made with on
@@ -76,19 +67,6 @@ public class SettingsYamlWriterTest {
       return test;
     }
   }
-
-  /** The schema of the test settings: the sections test and other */
-  private static final SettingsSchema TEST_SCHEMA = new SettingsSchema(TestSettings.class, TestOtherSettings.class);
-
-  /** The schema of the top level test settings: the sections network and transport, a range at the top level */
-  private static final SettingsSchema TOP_LEVEL_TEST_SCHEMA = new SettingsSchema(List.of(new TestRangeConverter()),
-      TestTopLevelNetworkSettings.class, TestTopLevelTransportSettings.class);
-
-  /** The schema of the flat test settings: settings filling no section, every key at the top level */
-  private static final SettingsSchema FLAT_TEST_SCHEMA = new SettingsSchema(TestFlatSettings.class);
-
-  /** The schema of the test settings of a coordinate reference system and a decimal format */
-  private static final SettingsSchema CRS_AND_FORMAT_TEST_SCHEMA = new SettingsSchema(TestCrsAndFormatSettings.class);
 
   /** The comment above the header line of settings written out with descriptions */
   private static final String HEADER_COMMENT = "# The kind of these settings and the version of their keys\n";
@@ -126,7 +104,7 @@ public class SettingsYamlWriterTest {
    * @return the settings
    */
   private static <T> T readBack(SettingsSchema schema, Class<T> settingsClass, String text) {
-    return new SettingsYamlLoader(schema, List.of(SettingsSource.ofText(text))).create(settingsClass);
+    return createFromSources(schema, settingsClass, SettingsSource.ofText(text));
   }
 
   /**
@@ -142,10 +120,6 @@ public class SettingsYamlWriterTest {
       boolean withDescriptions) {
     return new SettingsYamlWriter(schema, settings, content, withDescriptions, UNWRITTEN_FILE).toString();
   }
-
-  /** folder for the test files */
-  @TempDir
-  public Path tempDir;
 
   /**
    * With descriptions, each section starts with its description and each key has its description above it, with what
@@ -336,9 +310,8 @@ public class SettingsYamlWriterTest {
   /** Settings with a key that has no getter of its whole value cannot be written out, a mistake in the code */
   @Test
   public void testKeyWithoutReadRefused() {
-    var schema = new SettingsSchema(TestOrderFirstSettings.class, TestOrderSecondSettings.class);
     assertThrows(PlanItRunTimeException.class,
-        () -> textOf(schema, new TestOrderHolderSettings(), SettingsFileContentType.ALL_KEYS, false));
+        () -> textOf(ORDER_TEST_SCHEMA, new TestOrderHolderSettings(), SettingsFileContentType.ALL_KEYS, false));
   }
 
   /** A file holds the text, read back by the loader */
@@ -348,7 +321,7 @@ public class SettingsYamlWriterTest {
     new SettingsYamlWriter(
         TEST_SCHEMA, change(new TestSettings()), SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, true, file)
         .write();
-    var readBack = new SettingsYamlLoader(TEST_SCHEMA, List.of(SettingsSource.ofFile(file))).create(TestSettings.class);
+    var readBack = createFromSources(TEST_SCHEMA, TestSettings.class, SettingsSource.ofFile(file));
     assertEquals("Sydney", readBack.getName());
     assertEquals(Map.of(12L, UserOverride.of(new TestLanes(2, 1), "imagery")), readBack.getLanesOverrides());
   }
@@ -356,17 +329,80 @@ public class SettingsYamlWriterTest {
   /** A coordinate reference system is written as its code and a decimal format as its pattern, both read back equal */
   @Test
   public void testCoordinateReferenceSystemAndDecimalFormatWrittenBack() {
-    var settings = new TestCrsAndFormatSettings();
+    var settings = new TestValueTypeSettings();
     settings.setDestinationCrs(PlanitCrsUtils.createCoordinateReferenceSystem("EPSG:28356"));
     settings.setDecimalFormat(new DecimalFormat("#.###"));
-    var text = textOf(CRS_AND_FORMAT_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false);
-    var written = SimpleYamlReader.asMap(SimpleYamlReader.read(text));
+    var text = textOf(VALUE_TYPE_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false);
+    var written = RawValueUtils.asMap(SimpleYamlReader.read(text));
     assertEquals("EPSG:28356", written.get("destinationCrs"));
     assertEquals(new DecimalFormat("#.###").toPattern(), written.get("decimalFormat"));
 
-    var readBack = readBack(CRS_AND_FORMAT_TEST_SCHEMA, TestCrsAndFormatSettings.class, text);
+    var readBack = readBack(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, text);
     assertEquals(settings.getDestinationCrs(), readBack.getDestinationCrs());
     assertEquals(settings.getDecimalFormat(), readBack.getDecimalFormat());
+  }
+
+  /** A tab in a one-character key is written as {@code "\t"} and read back equal */
+  @Test
+  public void testTabWrittenBack() {
+    var settings = new TestValueTypeSettings();
+    settings.setSeparator('\t');
+    var text = textOf(VALUE_TYPE_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false);
+    assertTrue(text.contains("separator: \"\\t\"\n"), text);
+    assertEquals('\t', readBack(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, text).getSeparator());
+  }
+
+  /**
+   * A value at the top level a constructor took as an enum is written as its constant, and the settings read back are
+   * made with it
+   */
+  @Test
+  public void testTopLevelValueOfAnEnumWrittenBack() {
+    var settings = new TestValueTypeSettings(TestKind.RAMP_METER);
+    settings.setTimePeriodDuration(DurationWithUnit.of(30, Unit.MINUTE));
+    var text = textOf(VALUE_TYPE_TEST_SCHEMA, settings, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
+    assertEquals(
+        "planitValueTypeTestSettings: 1\nkind: RAMP_METER\ntimePeriodDuration: {value: 30.0, unit: MINUTE}\n", text);
+    assertEquals(TestKind.RAMP_METER,
+        readBack(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, text).getKind());
+  }
+
+  /** A polygon is written as WKT, a coordinate by its latitude and longitude, and both read back equal */
+  @Test
+  public void testPolygonAndCoordinatesWrittenBack() {
+    var settings = new TestValueTypeSettings();
+    settings.setBoundingArea(PlanitJtsUtils.create2DPolygon(new Envelope(151.1, 151.3, -33.95, -33.8)));
+    settings.setLocation(new Coordinate(151.21, -33.86));
+    settings.overrideLocation("a1", UserOverride.of(new Coordinate(151.2, -33.87), "moved off the road"));
+    var text = textOf(VALUE_TYPE_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false);
+    assertTrue(text.contains("boundingArea: {polygon: "), text);
+
+    var readBack = readBack(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, text);
+    assertTrue(settings.getBoundingArea().equalsTopo(readBack.getBoundingArea()), text);
+    assertEquals(settings.getLocation(), readBack.getLocation());
+    assertEquals(settings.getLocationOverrides(), readBack.getLocationOverrides());
+  }
+
+  /** Clock times are written with their seconds, as keys and as values, and read back equal */
+  @Test
+  public void testClockTimesWrittenBack() {
+    var settings = new TestValueTypeSettings();
+    settings.addPeriod(LocalTime.of(6, 0), LocalTime.of(9, 59, 59));
+    var text = textOf(VALUE_TYPE_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false);
+    assertTrue(text.contains("06:00:00") && text.contains("09:59:59"), text);
+    assertEquals(settings.getPeriods(),
+        readBack(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, text).getPeriods());
+  }
+
+  /** A duration is written as its value and unit on one line, as given, and read back equal */
+  @Test
+  public void testDurationWrittenBackAsGiven() {
+    var settings = new TestValueTypeSettings();
+    settings.setTimePeriodDuration(DurationWithUnit.of(30, Unit.MINUTE));
+    var text = textOf(VALUE_TYPE_TEST_SCHEMA, settings, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false);
+    assertEquals("planitValueTypeTestSettings: 1\ntimePeriodDuration: {value: 30.0, unit: MINUTE}\n", text);
+    assertEquals(settings.getTimePeriodDuration(),
+        readBack(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, text).getTimePeriodDuration());
   }
 
   /**
@@ -411,8 +447,7 @@ public class SettingsYamlWriterTest {
     assertEquals("planitFlatTestSettings: 1\noutputDirectory: out\nfileName: default.xml\nremoveDangling: false\n",
         Files.readString(file.resolveSibling("holder_network.yaml")));
 
-    var readBack = new SettingsYamlLoader(FLAT_TEST_SCHEMA, List.of(SettingsSource.ofFile(file)))
-        .create(TestFlatHolderSettings.class);
+    var readBack = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class, SettingsSource.ofFile(file));
     assertEquals("out", readBack.getNetwork().getOutputDirectory());
     assertFalse(readBack.getNetwork().isRemoveDangling());
     assertEquals(new TestFlatSettings().getFileName(), readBack.getZoning().getFileName());
@@ -434,9 +469,81 @@ public class SettingsYamlWriterTest {
     new SettingsYamlWriter(FLAT_TEST_SCHEMA, second, SettingsFileContentType.ALL_KEYS, false, secondFile).write();
 
     for (var fileAndFolder : Map.of(firstFile, "first", secondFile, "second").entrySet()) {
-      var readBack = new SettingsYamlLoader(FLAT_TEST_SCHEMA, List.of(SettingsSource.ofFile(fileAndFolder.getKey())))
-          .create(TestFlatHolderSettings.class);
+      var readBack = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class,
+          SettingsSource.ofFile(fileAndFolder.getKey()));
       assertEquals(fileAndFolder.getValue(), readBack.getNetwork().getOutputDirectory());
     }
+  }
+
+  /**
+   * Nested settings giving a schema of another header are written to a file starting with that header, their values
+   * written by that schema's converters, and the files read back give the same settings
+   */
+  @Test
+  public void testNestedSettingsOfAnotherHeaderWrittenUnderTheirHeader() throws IOException {
+    var settings = new TestFlatHolderOfValueTypeSettings();
+    settings.getValueTypes().setTimePeriodDuration(DurationWithUnit.of(30, Unit.MINUTE));
+    var file = tempDir.resolve("run/holder.yaml");
+    Files.createDirectories(file.getParent());
+    new SettingsYamlWriter(
+        FLAT_TEST_SCHEMA, settings, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false, file).write();
+    assertEquals("planitValueTypeTestSettings: 1\ntimePeriodDuration: {value: 30.0, unit: MINUTE}\n",
+        Files.readString(file.resolveSibling("holder_valueTypes.yaml")));
+
+    var readBack =
+        createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderOfValueTypeSettings.class, SettingsSource.ofFile(file));
+    assertEquals(DurationWithUnit.of(30, Unit.MINUTE), readBack.getValueTypes().getTimePeriodDuration());
+  }
+
+  /**
+   * Settings filling a section, whose nested settings differ in a key at the top level, written to a file, name the
+   * files of their nested settings inside that section, each file written next to it holding its own top level and
+   * section, and the files read back give the same settings
+   */
+  @Test
+  public void testFilesNamedInsideASectionWrittenThere() throws IOException {
+    var settings = new TestTopLevelIntermodalSettings();
+    settings.getNetwork().setName("own");
+    settings.getNetwork().setRange(new TestRange(1, 5));
+    var file = tempDir.resolve("run/intermodal.yaml");
+    Files.createDirectories(file.getParent());
+    new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, file).write();
+    assertEquals("planitTopLevelTestSettings: 1\nintermodal:\n  network: intermodal_network.yaml\n"
+        + "  transport: intermodal_transport.yaml\n", Files.readString(file));
+    assertTrue(Files.exists(file.resolveSibling("intermodal_network.yaml")));
+
+    var readBack =
+        createFromSources(TOP_LEVEL_TEST_SCHEMA, TestTopLevelIntermodalSettings.class, SettingsSource.ofFile(file));
+    assertEquals("own", readBack.getNetwork().getName());
+    assertEquals(new TestRange(1, 5), readBack.getNetwork().getRange());
+    assertNull(readBack.getTransport().getRange());
+  }
+
+  /**
+   * Settings filling a section, whose nested settings agree on every key at the top level, are written as one file:
+   * those keys at its top level, then the keys of each nested settings' section inline inside its own section, nested
+   * settings with no key to write left out, and the file read back gives the same settings
+   */
+  @Test
+  public void testNestedSettingsAgreeingWrittenAsOneFile() throws IOException {
+    var settings = new TestTopLevelIntermodalSettings();
+    settings.getNetwork().setName("own");
+    settings.getNetwork().setRange(new TestRange(1, 5));
+    settings.getTransport().setRange(new TestRange(1, 5));
+    var file = tempDir.resolve("run/intermodal.yaml");
+    Files.createDirectories(file.getParent());
+    new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, file).write();
+    var lines = Files.readAllLines(file);
+    assertEquals(5, lines.size());
+    assertEquals(List.of("planitTopLevelTestSettings: 1", "intermodal:", "  network:", "    name: own"),
+        List.of(lines.get(0), lines.get(2), lines.get(3), lines.get(4)));
+    assertTrue(lines.get(1).startsWith("range: {"));
+    assertFalse(Files.exists(file.resolveSibling("intermodal_network.yaml")));
+
+    var readBack =
+        createFromSources(TOP_LEVEL_TEST_SCHEMA, TestTopLevelIntermodalSettings.class, SettingsSource.ofFile(file));
+    assertEquals("own", readBack.getNetwork().getName());
+    assertEquals(new TestRange(1, 5), readBack.getNetwork().getRange());
+    assertEquals(new TestRange(1, 5), readBack.getTransport().getRange());
   }
 }

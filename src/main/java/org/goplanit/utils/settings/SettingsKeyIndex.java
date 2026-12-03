@@ -1,9 +1,10 @@
 package org.goplanit.utils.settings;
 
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
+import org.goplanit.utils.math.TypeConversionUtil;
 import org.goplanit.utils.reflection.AnnotationUtils;
 import org.goplanit.utils.reflection.ReflectionUtils;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
+import org.goplanit.utils.settings.annotations.NestedSettingsKey;
 import org.goplanit.utils.settings.annotations.SettingsHeader;
 import org.goplanit.utils.settings.annotations.SettingsKeyEffect;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
@@ -13,6 +14,7 @@ import org.goplanit.utils.settings.annotations.SettingsSection;
 import org.goplanit.utils.settings.annotations.SettingsWrite;
 
 import java.lang.annotation.Annotation;
+import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -33,7 +35,8 @@ import java.util.stream.Stream;
 /**
  * The settings keys of one settings class, found through its annotations, with the method that writes each key or
  * former key and the getter that reads it, the level of each key and section, which keys sit at the top level, the
- * getter of each section and of the nested settings whose settings file a key names, and the keys at the top level its
+ * getter of each section and of the nested settings each key giving nested settings fills, and the keys at the top
+ * level its
  * constructor takes
  * <p>
  * For example, for a class whose method {@code setMaximumReachMeters(double)} carries
@@ -83,20 +86,23 @@ final class SettingsKeyIndex {
   /** the method writing each former key, under that former key */
   private final Map<String, Method> formerWrites = new HashMap<>();
 
-  /** the methods writing keys at the top level of the sources */
-  private final Set<Method> topLevelWrites = new HashSet<>();
+  /** the methods of the keys at the top level of the sources: writes, and getters of keys giving nested settings */
+  private final Set<Method> topLevelKeyMethods = new HashSet<>();
 
   /** the getter of each section */
   private final Map<String, Method> sectionGetters = new HashMap<>();
 
-  /** the getter of the nested settings whose settings file each key names */
-  private final Map<String, Method> fileReferenceGetters = new HashMap<>();
+  /** the getter of the nested settings each key giving nested settings fills */
+  private final Map<String, Method> nestedSettingsGetters = new HashMap<>();
 
   /**
    * values at the top level the constructor taking top level values takes, in the order of its parameters, empty
    * without one
    */
   private final List<SettingsTopLevelValue> topLevelValues = new ArrayList<>();
+
+  /** the constructor taking top level values, null without one */
+  private Constructor<?> topLevelValueConstructor;
 
   /**
    * Index the annotated public methods of a class, inherited ones included, and its public constructor taking top level
@@ -112,9 +118,10 @@ final class SettingsKeyIndex {
     var headerClass = AnnotationUtils.findNearestClassDeclaring(settingsClass, SettingsHeader.class);
     /* settings filling no section take every key of their class at the top level; settings filling a section take
      * there the keys of the class declaring the header, when the classes of the sections share it, so it fills none
-     * itself */
-    var fillsNoSection = headerClass != null &&
-        AnnotationUtils.findNearestClassDeclaring(settingsClass, SettingsSection.class) == null;
+     * itself. A key giving nested settings sits at the top level also in settings without a header, which hold nested
+     * settings at the top level of the sources they are made from, as a class of a nested section never gives any */
+    var fillsSection = AnnotationUtils.findNearestClassDeclaring(settingsClass, SettingsSection.class) != null;
+    var fillsNoSection = headerClass != null && !fillsSection;
     var topLevelKeyClass = headerClass != null && headerClass.getDeclaredAnnotation(SettingsSection.class) == null ?
         headerClass : null;
     for (var method : settingsClass.getMethods()) {
@@ -124,7 +131,7 @@ final class SettingsKeyIndex {
         register(writes, write.key(), method);
         Arrays.stream(write.formerKeys()).forEach(formerKey -> register(formerWrites, formerKey, method));
         if (fillsNoSection || method.getDeclaringClass() == topLevelKeyClass) {
-          topLevelWrites.add(method);
+          topLevelKeyMethods.add(method);
         }
         indexLevelAndFirstAnnotatingClass(write.key(), write.level(), method, SettingsWrite.class);
       }
@@ -141,19 +148,23 @@ final class SettingsKeyIndex {
         register(sectionGetters, section.key(), method);
         indexLevelAndFirstAnnotatingClass(section.key(), section.level(), method, SettingsSection.class);
       }
-      var fileReference = method.getAnnotation(SettingsFileReference.class);
-      if (fileReference != null) {
+      var nestedSettingsKey = method.getAnnotation(NestedSettingsKey.class);
+      if (nestedSettingsKey != null) {
         checkArgumentCount(method, 0);
-        register(fileReferenceGetters, fileReference.key(), method);
-        indexLevelAndFirstAnnotatingClass(fileReference.key(), fileReference.level(), method,
-            SettingsFileReference.class);
+        register(nestedSettingsGetters, nestedSettingsKey.key(), method);
+        if (!fillsSection || method.getDeclaringClass() == topLevelKeyClass) {
+          topLevelKeyMethods.add(method);
+        }
+        indexLevelAndFirstAnnotatingClass(nestedSettingsKey.key(), nestedSettingsKey.level(), method,
+            NestedSettingsKey.class);
       }
     }
     indexTopLevelValueConstructor(settingsClass);
   }
 
   /**
-   * Register the method of a key, a key being taken once only, whether as key, former key, section or file reference
+   * Register the method of a key, a key being taken once only, whether as key, former key, section or key giving nested
+   * settings
    *
    * @param target the map to register it in
    * @param key to register
@@ -163,7 +174,7 @@ final class SettingsKeyIndex {
   private void register(Map<String, Method> target, String key, Method method) {
     var taken = Optional.ofNullable(writes.get(key)).or(() -> Optional.ofNullable(formerWrites.get(key)))
         .or(() -> Optional.ofNullable(sectionGetters.get(key)))
-        .or(() -> Optional.ofNullable(fileReferenceGetters.get(key)));
+        .or(() -> Optional.ofNullable(nestedSettingsGetters.get(key)));
     PlanItRunTimeException.throwIf(taken.isPresent(), "Settings key %s is taken by both %s and %s", key,
         taken.orElse(null), method);
     target.put(key, method);
@@ -186,11 +197,12 @@ final class SettingsKeyIndex {
 
   /**
    * Index the keys of the public constructor of a class taking top level values, every parameter of which carries
-   * {@link SettingsTopLevelValue}
+   * {@link SettingsTopLevelValue}, and the constructor itself
    *
    * @param settingsClass to index
    * @throws PlanItRunTimeException when a constructor takes top level values the way {@link SettingsTopLevelValue} does
-   *     not allow: some parameters only, values other than text, or in more than one constructor
+   *     not allow: some parameters only, a value of a type no text converts to
+   *     ({@link TypeConversionUtil#isConvertibleFromString(Class)}), or in more than one constructor
    */
   private void indexTopLevelValueConstructor(Class<?> settingsClass) {
     for (var constructor : settingsClass.getConstructors()) {
@@ -206,21 +218,24 @@ final class SettingsKeyIndex {
       PlanItRunTimeException.throwIf(!this.topLevelValues.isEmpty(),
           "%s has more than one constructor taking top level values", settingsClass.getName());
       PlanItRunTimeException.throwIf(
-          Arrays.stream(parameters).anyMatch(parameter -> parameter.getType() != String.class),
-          "Top level values are text, %s takes other values", constructor);
+          Arrays.stream(parameters).anyMatch(parameter -> !TypeConversionUtil.isConvertibleFromString(
+              parameter.getType())),
+          "Each top level value is one value made from its text, %s takes other values", constructor);
       this.topLevelValues.addAll(topLevelValues);
+      this.topLevelValueConstructor = constructor;
     }
   }
 
   /**
-   * The plain keys among the given ones, in writing order: a list's {@code +} and {@code -} forms are left out, as the
-   * whole list is written through its getter
+   * The keys among the given ones without a plus or minus suffix, in writing order: a list's {@code +} and {@code -}
+   * forms are left out, as the whole list is written through its getter
    *
    * @param keys to order, of keys and sections
    * @return the keys, in order
    */
-  private List<String> plainKeysInWritingOrder(Stream<String> keys) {
-    return keys.filter(SettingsKeyIndex::isPlainKey).sorted(inWritingOrder()).collect(Collectors.toList());
+  private List<String> keysWithoutPlusMinusSuffixInWritingOrder(Stream<String> keys) {
+    return keys.filter(SettingsKeyIndex::isKeyWithoutPlusMinusSuffix).sorted(inWritingOrder())
+        .collect(Collectors.toList());
   }
 
   /** suffix of a key that removes entries from a list, such as {@code types-} */
@@ -235,20 +250,20 @@ final class SettingsKeyIndex {
    * in whatever order they are written
    *
    * @param key to place
-   * @return 0 for a plain key, 1 for one ending in {@code -}, 2 for one ending in {@code +}
+   * @return 0 for a key without a plus or minus suffix, 1 for one ending in {@code -}, 2 for one ending in {@code +}
    */
   public static int applyingOrderOfListForm(String key) {
     return key.endsWith(REMOVE_SUFFIX) ? 1 : (key.endsWith(ADD_SUFFIX) ? 2 : 0);
   }
 
   /**
-   * Whether a key is a plain key, ending in neither {@code +} nor {@code -}, such as {@code types} rather than
-   * {@code types+}
+   * Whether a key is written without a {@code +} or {@code -} suffix, such as {@code types} rather than {@code types+}
+   * or {@code types-}
    *
    * @param key to check
-   * @return true for a plain key
+   * @return true for a key without a plus or minus suffix
    */
-  public static boolean isPlainKey(String key) {
+  public static boolean isKeyWithoutPlusMinusSuffix(String key) {
     return !key.endsWith(REMOVE_SUFFIX) && !key.endsWith(ADD_SUFFIX);
   }
 
@@ -256,10 +271,10 @@ final class SettingsKeyIndex {
    * The list a key belongs to: the key without its {@code +} or {@code -}
    *
    * @param key as given in the source
-   * @return the key of the whole list, the key itself when it is a plain key
+   * @return the key of the whole list, the key itself when it has no plus or minus suffix
    */
   public static String listKeyOf(String key) {
-    return isPlainKey(key) ? key : key.substring(0, key.length() - 1);
+    return isKeyWithoutPlusMinusSuffix(key) ? key : key.substring(0, key.length() - 1);
   }
 
   /**
@@ -323,26 +338,29 @@ final class SettingsKeyIndex {
   }
 
   /**
-   * The plain keys at the top level of a settings file, the keys naming the files of nested settings included, in
-   * writing order
+   * The keys at the top level of a settings file without a plus or minus suffix, the keys giving nested settings there
+   * included, in writing order
    *
    * @return the keys, in order, the {@code +} and {@code -} forms of a list left out
    */
   public List<String> getTopLevelKeysInWritingOrder() {
-    var topLevelKeys = writes.entrySet().stream().filter(entry -> topLevelWrites.contains(entry.getValue()))
+    var keys = Stream.concat(writes.entrySet().stream(), nestedSettingsGetters.entrySet().stream())
+        .filter(entry -> topLevelKeyMethods.contains(entry.getValue()))
         .map(Map.Entry::getKey);
-    return plainKeysInWritingOrder(Stream.concat(topLevelKeys, fileReferenceGetters.keySet().stream()));
+    return keysWithoutPlusMinusSuffixInWritingOrder(keys);
   }
 
   /**
-   * The plain keys of a section, and its nested sections, in writing order
+   * The keys of a section without a plus or minus suffix, the keys giving nested settings there, and its nested
+   * sections, in writing order
    *
    * @return the keys and sections, in order, the {@code +} and {@code -} forms of a list left out
    */
   public List<String> getSectionEntryKeysInWritingOrder() {
-    var keys = writes.entrySet().stream().filter(entry -> !topLevelWrites.contains(entry.getValue()))
+    var keys = Stream.concat(writes.entrySet().stream(), nestedSettingsGetters.entrySet().stream())
+        .filter(entry -> !topLevelKeyMethods.contains(entry.getValue()))
         .map(Map.Entry::getKey);
-    return plainKeysInWritingOrder(Stream.concat(keys, sectionGetters.keySet().stream()));
+    return keysWithoutPlusMinusSuffixInWritingOrder(Stream.concat(keys, sectionGetters.keySet().stream()));
   }
 
   /**
@@ -356,14 +374,15 @@ final class SettingsKeyIndex {
   }
 
   /**
-   * Whether a method writes a key at the top level of the sources: any key of settings filling no section, or one
-   * declared on the class giving the header above the sections, rather than a key of a section
+   * Whether the key of a method sits at the top level of the sources, rather than in a section: any key of settings
+   * filling no section, or one declared on the class giving the header above the sections. The method writes the key,
+   * or is the getter of the nested settings the key gives
    *
-   * @param write method writing a key
+   * @param keyMethod method writing a key, or getter of nested settings a key gives
    * @return true when its key sits at the top level
    */
-  public boolean isTopLevelWrite(Method write) {
-    return topLevelWrites.contains(write);
+  public boolean isAtTopLevel(Method keyMethod) {
+    return topLevelKeyMethods.contains(keyMethod);
   }
 
   /**
@@ -377,13 +396,25 @@ final class SettingsKeyIndex {
   }
 
   /**
-   * The getter of the nested settings whose settings file a key names
+   * The getter of the nested settings a key gives
    *
-   * @param key naming the file
+   * @param key giving the nested settings
    * @return the getter, null when the class has no such key
    */
-  public Method findFileReferenceGetter(String key) {
-    return fileReferenceGetters.get(key);
+  public Method findNestedSettingsGetter(String key) {
+    return nestedSettingsGetters.get(key);
+  }
+
+  /**
+   * The getters of the nested settings the keys giving nested settings give, in the writing order of their keys
+   *
+   * @return the getters, empty when the class has no such key
+   */
+  public List<Method> getNestedSettingsGettersInWritingOrder() {
+    return nestedSettingsGetters.keySet().stream()
+        .sorted(inWritingOrder())
+        .map(nestedSettingsGetters::get)
+        .collect(Collectors.toList());
   }
 
   /**
@@ -405,16 +436,30 @@ final class SettingsKeyIndex {
   }
 
   /**
+   * The type the constructor taking top level values takes a key at the top level as, such as {@code String} for a
+   * country or an enum for a choice among its constants
+   *
+   * @param key of a value at the top level the constructor takes
+   * @return the type of its parameter, null when the constructor takes no such key
+   */
+  public Class<?> findTopLevelValueType(String key) {
+    var parameterIndex = getTopLevelValueKeys().indexOf(key);
+    return parameterIndex < 0 ? null : topLevelValueConstructor.getParameterTypes()[parameterIndex];
+  }
+
+  /**
    * Settings of the class: made with its constructor taking top level values when every one of them is given, otherwise
    * with its constructor taking nothing
    *
-   * @param topLevelValueOf the text of a key at the top level, null when it is not given
+   * @param topLevelValueOf the value of a key at the top level, of the type its parameter takes
+   *     ({@link #findTopLevelValueType(String)}), null when it is not given
    * @return the settings
    */
-  public Object createSettings(Function<String, String> topLevelValueOf) {
+  public Object createSettings(Function<String, Object> topLevelValueOf) {
     var values = topLevelValues.stream().map(topLevelValue -> topLevelValueOf.apply(topLevelValue.key())).toArray();
     var allGiven = values.length > 0 && Arrays.stream(values).allMatch(Objects::nonNull);
-    return ReflectionUtils.createInstance(settingsClass.getName(), allGiven ? values : new Object[0]);
+    return allGiven ? ReflectionUtils.createInstance(topLevelValueConstructor, values) :
+        ReflectionUtils.createInstance(settingsClass.getName());
   }
 
   /**

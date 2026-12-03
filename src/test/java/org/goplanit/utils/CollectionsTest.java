@@ -4,6 +4,7 @@ import org.goplanit.utils.containers.ContainerUtils;
 import org.goplanit.utils.containers.FourAryMinHeapOpenSet;
 import org.goplanit.utils.containers.ListUtils;
 import org.goplanit.utils.containers.MapUtils;
+import org.goplanit.utils.containers.RawValueUtils;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.misc.CollectionUtils;
 import org.goplanit.utils.misc.Pair;
@@ -233,5 +234,45 @@ public class CollectionsTest {
     assertEquals(1, index.get(second));
     assertNull(index.get(equalButOther));
     assertEquals(2, index.size());
+  }
+
+  /** A raw value is text or keys with values as it is, and null as the other or as a list */
+  @Test
+  public void rawValueAsTextOrMap() {
+    Map<String, Object> topLevel = Map.of("name", "Sydney", "modes", List.of("car", "bus"),
+        "lanes", Map.of("forward", "2"));
+    assertEquals("Sydney", RawValueUtils.asText(topLevel.get("name")));
+    assertEquals("2", RawValueUtils.asText(RawValueUtils.asMap(topLevel.get("lanes")).get("forward")));
+    assertNull(RawValueUtils.asMap(topLevel.get("name")));
+    assertNull(RawValueUtils.asText(topLevel.get("lanes")));
+    assertNull(RawValueUtils.asText(topLevel.get("modes")));
+    assertNull(RawValueUtils.asMap(topLevel.get("modes")));
+  }
+
+  /**
+   * A value of fields, each one text, gives the text of each field given, the optional ones being left out where not
+   * given; a value that is no map, a field missing or not known, or a field that is no single text is refused
+   */
+  @Test
+  public void rawValueAsTextFields() {
+    var required = Set.of("value", "unit");
+    var optional = Set.of("note");
+    assertEquals(Map.of("value", "30", "unit", "MINUTE"), RawValueUtils.asTextFields(
+        Map.of("value", "30", "unit", "MINUTE"), required, optional, "A duration"));
+    assertEquals(Map.of("value", "30", "unit", "MINUTE", "note", "peak"), RawValueUtils.asTextFields(
+        Map.of("value", "30", "unit", "MINUTE", "note", "peak"), required, optional, "A duration"));
+    for (var refused : List.of("30", Map.of("value", "30"), Map.of("value", "30", "unit", "MINUTE", "from", "8"),
+        Map.of("value", List.of("30"), "unit", "MINUTE"))) {
+      assertThrows(IllegalArgumentException.class,
+          () -> RawValueUtils.asTextFields(refused, required, optional, "A duration"), refused.toString());
+    }
+  }
+
+  /** A key appended to a key path follows a dot, none at the top level; an entry of a list appends its index */
+  @Test
+  public void rawValueKeyPathsAppendKeysAndEntryIndices() {
+    assertEquals("network", RawValueUtils.appendKey("", "network"));
+    assertEquals("network.highway.active", RawValueUtils.appendKey("network.highway", "active"));
+    assertEquals("modes[1]", RawValueUtils.appendEntryIndex("modes", 1));
   }
 }

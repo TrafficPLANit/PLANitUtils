@@ -1,5 +1,6 @@
 package org.goplanit.utils.yaml;
 
+import org.goplanit.utils.containers.RawValueUtils;
 import org.goplanit.utils.exceptions.ProblemsRunTimeException;
 import org.goplanit.utils.problem.Problems;
 import org.snakeyaml.engine.v2.api.LoadSettings;
@@ -16,12 +17,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 
 /**
- * Reads YAML into plain Java values: text as {@code String}, lists as {@code List<Object>} and maps as
+ * Reads YAML into raw values: text as {@code String}, lists as {@code List<Object>} and maps as
  * {@code Map<String, Object>} in the order of the YAML, nested as the YAML nests them
  * <p>
  * For example, the YAML
@@ -38,9 +38,9 @@ import java.util.Set;
  * {@code lanes} a map in which {@code forward} is the text {@code 2} and {@code enabled} the text {@code NO}:
  * </p>
  * <pre>
- * var topLevel = SimpleYamlReader.asMap(SimpleYamlReader.read(Path.of("scenario.yaml")));
- * var lanes = SimpleYamlReader.asMap(topLevel.get("lanes"));
- * int forward = Integer.parseInt(SimpleYamlReader.asText(lanes.get("forward")));
+ * var topLevel = RawValueUtils.asMap(SimpleYamlReader.read(Path.of("scenario.yaml")));
+ * var lanes = RawValueUtils.asMap(topLevel.get("lanes"));
+ * int forward = Integer.parseInt(RawValueUtils.asText(lanes.get("forward")));
  * </pre>
  * <p>
  * Every value stays text, so the code using it decides what it means: {@code NO} is not read as false as YAML 1.1
@@ -89,7 +89,7 @@ public final class SimpleYamlReader {
   }
 
   /**
-   * The plain value of a YAML node and every node in it, recording each problem found
+   * The raw value of a YAML node and every node in it, recording each problem found
    * <p>
    * One walk of the YAML tree both checks and converts, so every problem in the text is found in one go: a node with a
    * problem is recorded and skipped, and the walk goes on with its neighbours. For example, in
@@ -119,7 +119,7 @@ public final class SimpleYamlReader {
       var entries = ((SequenceNode) yamlNode).getValue();
       var list = new ArrayList<Object>(entries.size());
       for (int index = 0; index < entries.size(); index++) {
-        list.add(toValue(entries.get(index), entryPathOf(keyPath, index)));
+        list.add(toValue(entries.get(index), RawValueUtils.appendEntryIndex(keyPath, index)));
       }
       return list;
     }
@@ -137,16 +137,17 @@ public final class SimpleYamlReader {
       }
       var key = ((ScalarNode) keyYamlNode).getValue();
       if (map.containsKey(key)) {
-        addProblem(YamlProblemKind.DUPLICATE_KEY, keyPathOf(keyPath, key), "Given twice" + lineOf(keyYamlNode));
+        addProblem(YamlProblemKind.DUPLICATE_KEY, RawValueUtils.appendKey(keyPath, key),
+            "Given twice" + lineOf(keyYamlNode));
         continue;
       }
-      map.put(key, toValue(tuple.getValueNode(), keyPathOf(keyPath, key)));
+      map.put(key, toValue(tuple.getValueNode(), RawValueUtils.appendKey(keyPath, key)));
     }
     return map;
   }
 
   /**
-   * The plain value of the top level of YAML text, recording each problem found
+   * The raw value of the top level of YAML text, recording each problem found
    *
    * @param yamlText to read
    * @return the value, null for an empty document or text that is not YAML
@@ -169,50 +170,7 @@ public final class SimpleYamlReader {
   public static final int MAX_ALIASES = 50;
 
   /**
-   * The path of a key in a map, as problems give it: {@code lanes} and {@code forward} give {@code lanes.forward}
-   *
-   * @param path of the map, empty at the top level
-   * @param key in the map
-   * @return the path of the key, with a dot between nested maps
-   */
-  public static String keyPathOf(String path, String key) {
-    return path.isEmpty() ? key : path + "." + key;
-  }
-
-  /**
-   * The path of an entry of a list, as problems give it: {@code modes} and 1 give {@code modes[1]}
-   *
-   * @param path of the list
-   * @param index of the entry, from 0
-   * @return the path of the entry
-   */
-  public static String entryPathOf(String path, int index) {
-    return path + "[" + index + "]";
-  }
-
-  /**
-   * A value as text, such as {@code asText(topLevel.get("name"))}
-   *
-   * @param value as {@link #read(String)} gives it
-   * @return its text, null when it is a list or a map
-   */
-  public static String asText(Object value) {
-    return value instanceof String ? (String) value : null;
-  }
-
-  /**
-   * A value as keys with values, such as {@code asMap(topLevel.get("lanes"))}, the keys in the order of the YAML
-   *
-   * @param value as {@link #read(String)} gives it
-   * @return the map, null when it is text or a list
-   */
-  @SuppressWarnings("unchecked")
-  public static Map<String, Object> asMap(Object value) {
-    return value instanceof Map ? (Map<String, Object>) value : null;
-  }
-
-  /**
-   * The plain values of YAML text
+   * The raw values of YAML text
    *
    * @param yamlText to read
    * @return the value of the top level, a Map, a List or a String with any values in it nested as in the YAML; null for
@@ -228,7 +186,7 @@ public final class SimpleYamlReader {
   }
 
   /**
-   * The plain values of a YAML file, read as UTF-8
+   * The raw values of a YAML file, read as UTF-8
    *
    * @param file to read
    * @return the value of the top level, as {@link #read(String)} gives it

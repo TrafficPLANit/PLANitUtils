@@ -1,5 +1,6 @@
 package org.goplanit.utils.yaml;
 
+import org.goplanit.utils.containers.RawValueUtils;
 import org.goplanit.utils.exceptions.ExceptionUtils;
 import org.goplanit.utils.misc.FileUtils;
 import org.goplanit.utils.misc.StringUtils;
@@ -32,7 +33,7 @@ import java.util.Optional;
 import java.util.stream.Collectors;
 
 /**
- * Writes YAML text from plain Java values, the reverse of {@link SimpleYamlReader}: text as {@code String}, lists as
+ * Writes YAML text from raw values, the reverse of {@link SimpleYamlReader}: text as {@code String}, lists as
  * {@code List} and maps as {@code Map} keyed by text, in sections that may hold comments
  * <p>
  * For example,
@@ -75,7 +76,7 @@ import java.util.stream.Collectors;
  */
 public final class SimpleYamlWriter {
 
-  /** An entry of a YAML section: the comment lines above it, and its value, a plain value or a YAML section */
+  /** An entry of a YAML section: the comment lines above it, and its value, a raw value or a YAML section */
   private static final class YamlEntry {
 
     /** comment lines above the entry */
@@ -131,7 +132,7 @@ public final class SimpleYamlWriter {
      */
     private void addEntry(String key, Object value) {
       ExceptionUtils.throwIllegalArgumentIf(entries.containsKey(key), "Key %s is given twice",
-          SimpleYamlReader.keyPathOf(keyPath, key));
+          RawValueUtils.appendKey(keyPath, key));
       entries.put(key, new YamlEntry(List.copyOf(waitingComments), value));
       waitingComments.clear();
     }
@@ -151,8 +152,14 @@ public final class SimpleYamlWriter {
    * how the YAML library writes: comments kept, no line broken, list entries indented like keys, and every value
    * text, so text such as {@code true} is written as it is, the way {@link SimpleYamlReader} reads it
    */
-  private static final DumpSettings PERSIST_SETTINGS = DumpSettings.builder().setDumpComments(true).setSplitLines(false)
-      .setIndent(INDENT).setIndicatorIndent(INDENT).setIndentWithIndicator(true).setSchema(new FailsafeSchema()).build();
+  private static final DumpSettings PERSIST_SETTINGS = DumpSettings.builder()
+      .setDumpComments(true)
+      .setSplitLines(false)
+      .setIndent(INDENT)
+      .setIndicatorIndent(INDENT)
+      .setIndentWithIndicator(true)
+      .setSchema(new FailsafeSchema())
+      .build();
 
   /**
    * The YAML node of a text
@@ -205,7 +212,7 @@ public final class SimpleYamlWriter {
       var list = (List<?>) value;
       var yamlNodes = new ArrayList<org.snakeyaml.engine.v2.nodes.Node>(list.size());
       for (int index = 0; index < list.size(); index++) {
-        yamlNodes.add(toValueYamlNode(list.get(index), SimpleYamlReader.entryPathOf(keyPath, index), false));
+        yamlNodes.add(toValueYamlNode(list.get(index), RawValueUtils.appendEntryIndex(keyPath, index), false));
       }
       return new SequenceNode(Tag.SEQ, yamlNodes, layoutOf(isKeyValue, list));
     }
@@ -218,7 +225,7 @@ public final class SimpleYamlWriter {
           keyPath, entry.getKey());
       var key = (String) entry.getKey();
       tuples.add(new NodeTuple(toScalarYamlNode(key),
-          toValueYamlNode(entry.getValue(), SimpleYamlReader.keyPathOf(keyPath, key), false)));
+          toValueYamlNode(entry.getValue(), RawValueUtils.appendKey(keyPath, key), false)));
     }
     return new MappingNode(Tag.MAP, tuples, layoutOf(isKeyValue, map.values()));
   }
@@ -244,7 +251,7 @@ public final class SimpleYamlWriter {
       var keyYamlNode = toScalarYamlNode(key);
       keyYamlNode.setBlockComments(toCommentLines(yamlEntry.commentsAbove));
       valueYamlNode = yamlEntry.value instanceof YamlSection ? toMappingYamlNode((YamlSection) yamlEntry.value) :
-          toValueYamlNode(yamlEntry.value, SimpleYamlReader.keyPathOf(section.keyPath, key), true);
+          toValueYamlNode(yamlEntry.value, RawValueUtils.appendKey(section.keyPath, key), true);
       tuples.add(new NodeTuple(keyYamlNode, valueYamlNode));
     }
     if (!section.waitingComments.isEmpty()) {
@@ -307,7 +314,7 @@ public final class SimpleYamlWriter {
   public void addEntry(String key, Object value) {
     var section = openSections.peek();
     /* made here only to refuse a value that cannot be written, now rather than when the text is made */
-    toValueYamlNode(value, SimpleYamlReader.keyPathOf(section.keyPath, key), true);
+    toValueYamlNode(value, RawValueUtils.appendKey(section.keyPath, key), true);
     section.addEntry(key, value);
   }
 
@@ -319,7 +326,7 @@ public final class SimpleYamlWriter {
    */
   public void startSection(String key) {
     var parent = openSections.peek();
-    var section = new YamlSection(SimpleYamlReader.keyPathOf(parent.keyPath, key), parent.depth + 1);
+    var section = new YamlSection(RawValueUtils.appendKey(parent.keyPath, key), parent.depth + 1);
     parent.addEntry(key, section);
     openSections.push(section);
   }

@@ -18,8 +18,9 @@ import java.lang.annotation.Target;
  * Settings made from a file holding {@code country: Australia} at its top level are made with this constructor, given
  * {@code "Australia"}; made from a file without it, with the constructor taking nothing. It is for a value only a
  * constructor can set, so it is read before the rest of the file, which then fills the settings made. Every parameter
- * of the constructor carries it, each taking text, and a class has one such constructor at most. Settings written out
- * as a file with descriptions give the description above the key.
+ * of the constructor carries it, each taking one value made from its text in the file, such as text, a number or a
+ * constant of an enum, and a class has one such constructor at most. Settings written out as a file with
+ * descriptions give the description above the key.
  * </p>
  *
  * @author markr

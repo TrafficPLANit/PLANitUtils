@@ -18,9 +18,10 @@ import java.lang.annotation.Target;
  * </pre>
  * <p>
  * Settings holding other settings internally, such as those of an intermodal writer, often give code one call for what
- * the file of each settings held sets on its own. The file of the holding settings names the files of the settings
- * held and holds none of their keys, so such a method is no key of it. The settings held are those whose getter
- * carries {@link SettingsFileReference}, and every one of them takes the keys named. Like
+ * the file of each settings held sets on its own. A key the settings held share, given at the top level of the file of
+ * the holding settings, is applied to each of them by the loader, not through such a method, so the method is no key
+ * of the holding settings. The settings held are those whose getter carries {@link NestedSettingsKey}, and every one of
+ * them takes the keys named. Like
  * {@link CoveredBySettingsKey}, the mark changes nothing when settings are read or written; the checks that every
  * method changing settings is covered use it. The package documentation says how the annotations work together.
  * </p>

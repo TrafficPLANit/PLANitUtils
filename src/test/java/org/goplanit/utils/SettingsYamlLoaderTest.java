@@ -2,41 +2,27 @@ package org.goplanit.utils;
 
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.geo.PlanitCrsUtils;
+import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.goplanit.utils.settings.SettingsSchema;
 import org.goplanit.utils.problem.Problem;
 import org.goplanit.utils.settings.problem.SettingsProblemKind;
 import org.goplanit.utils.settings.SettingsSource;
-import org.goplanit.utils.settings.SettingsValueConverter;
 import org.goplanit.utils.settings.SettingsYamlLoader;
 import org.goplanit.utils.settings.UserOverride;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
-import org.goplanit.utils.settings.annotations.SettingsHeader;
-import org.goplanit.utils.settings.annotations.SettingsKeyEffect;
-import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
-import org.goplanit.utils.settings.annotations.SettingsRead;
-import org.goplanit.utils.settings.annotations.SettingsTopLevelValue;
-import org.goplanit.utils.settings.annotations.SettingsSection;
-import org.goplanit.utils.settings.annotations.SettingsWrite;
-import org.goplanit.utils.test.SettingsFileAssertionUtils;
-import org.goplanit.utils.yaml.SimpleYamlReader;
+import org.goplanit.utils.test.SettingsYamlAssertionUtils;
+import org.goplanit.utils.unit.DurationWithUnit;
+import org.goplanit.utils.unit.Unit;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.io.TempDir;
-import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
+import org.locationtech.jts.geom.Coordinate;
+import org.locationtech.jts.geom.Envelope;
 
-import java.io.File;
 import java.io.IOException;
-import java.net.URL;
 import java.text.DecimalFormat;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
-import java.util.Collections;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
-import java.util.TreeMap;
-import java.util.TreeSet;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -48,923 +34,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * Tests of {@link SettingsYamlLoader}: YAML files and text filling settings through their annotated methods, one test
- * per scenario of the settings-config-files spec, on small settings classes made for the test
+ * per scenario of the settings-config-files spec, on the settings classes of {@link SettingsTestFixtures}. Nested
+ * settings, made from the files their keys name or from keys given inline, are tested in
+ * {@link SettingsYamlLoaderNestedSettingsTest}
  *
  * @author markr
  */
-public class SettingsYamlLoaderTest {
-
-  /** Kinds a test setting can take */
-  public enum TestKind {
-    SIGNAL,
-    RAMP_METER
-  }
-
-  /** Lanes in two directions: a small section, used as the value of a map key */
-  public static final class TestLanes {
-
-    /** lanes forward, null when not given */
-    private Integer forward;
-
-    /** lanes backward, null when not given */
-    private Integer backward;
-
-    /** Constructor without lanes */
-    public TestLanes() {
-    }
-
-    /**
-     * Constructor
-     *
-     * @param forward lanes forward
-     * @param backward lanes backward
-     */
-    public TestLanes(Integer forward, Integer backward) {
-      this.forward = forward;
-      this.backward = backward;
-    }
-
-    /** @return lanes forward */
-    @SettingsRead(key = "forward")
-    public Integer getForward() {
-      return forward;
-    }
-
-    /** @param forward lanes forward */
-    @SettingsWrite(key = "forward", level = SettingsKeyLevel.UNCOMMON, description = "Lanes forward")
-    public void setForward(Integer forward) {
-      this.forward = forward;
-    }
-
-    /** @return lanes backward */
-    @SettingsRead(key = "backward")
-    public Integer getBackward() {
-      return backward;
-    }
-
-    /** @param backward lanes backward */
-    @SettingsWrite(key = "backward", level = SettingsKeyLevel.UNCOMMON, description = "Lanes backward")
-    public void setBackward(Integer backward) {
-      this.backward = backward;
-    }
-
-    @Override
-    public boolean equals(Object other) {
-      return other instanceof TestLanes && Objects.equals(forward, ((TestLanes) other).forward) &&
-          Objects.equals(backward, ((TestLanes) other).backward);
-    }
-
-    @Override
-    public int hashCode() {
-      return Objects.hash(forward, backward);
-    }
-  }
-
-  /** Nested settings, the section {@code nested} of the test settings */
-  public static final class TestNestedSettings {
-
-    /** number of search steps, at least one */
-    private int steps = 3;
-
-    /** @return number of search steps */
-    @SettingsRead(key = "steps")
-    public int getSteps() {
-      return steps;
-    }
-
-    /** @param steps number of search steps, at least one */
-    @SettingsWrite(key = "steps", level = SettingsKeyLevel.RARE, description = "Search steps")
-    public void setSteps(int steps) {
-      if (steps < 1) {
-        throw new IllegalArgumentException("Steps must be at least one, found " + steps);
-      }
-      this.steps = steps;
-    }
-  }
-
-  /** Settings with a key of each kind the loader handles, the section {@code test}, made with a country or without */
-  @SettingsHeader(key = "planitTestSettings", version = 1)
-  @SettingsSection(key = "test", level = SettingsKeyLevel.STANDARD,
-      description = "Settings with a key of each kind the loader handles")
-  public static final class TestSettings {
-
-    /** Default of the reach */
-    public static final double DEFAULT_MAXIMUM_REACH_METERS = 40;
-
-    /** the country made with, null when made without */
-    private String country;
-
-    /** a distance */
-    private double maximumReachMeters = DEFAULT_MAXIMUM_REACH_METERS;
-
-    /** a text */
-    private String name = "default";
-
-    /** a yes or no choice */
-    private boolean enabled = false;
-
-    /** a whole number */
-    private long seed = 42;
-
-    /** an enum value */
-    private TestKind kind = TestKind.SIGNAL;
-
-    /** a path */
-    private Path inputFile;
-
-    /** a folder */
-    private File outputFolder;
-
-    /** a location, on disk or on the web */
-    private URL inputSource;
-
-    /** a number, whole or decimal */
-    private Number threshold;
-
-    /** a list replaced whole, or added to and removed from */
-    private final List<String> types = new ArrayList<>(List.of("primary", "secondary"));
-
-    /** ids added one at a time */
-    private final Set<Long> excludedIds = new TreeSet<>();
-
-    /** groups of ids added one group at a time */
-    private final List<long[]> groups = new ArrayList<>();
-
-    /** kinds overridden by id */
-    private final Map<Long, UserOverride<TestKind>> kindOverrides = new TreeMap<>();
-
-    /** lanes overridden by id */
-    private final Map<Long, UserOverride<TestLanes>> lanesOverrides = new TreeMap<>();
-
-    /** nested settings */
-    private final TestNestedSettings nested = new TestNestedSettings();
-
-    /** Constructor without a country */
-    public TestSettings() {
-    }
-
-    /** @param country made with, a value at the top level */
-    public TestSettings(
-        @SettingsTopLevelValue(key = "country", description = "The country the settings are made for") String country) {
-      this.country = country;
-    }
-
-    /** @return the country made with, null when made without */
-    @SettingsRead(key = "country")
-    public String getCountry() {
-      return country;
-    }
-
-    /** @return the distance */
-    @SettingsRead(key = "maximumReachMeters")
-    public double getMaximumReachMeters() {
-      return maximumReachMeters;
-    }
-
-    /** @param maximumReachMeters the distance */
-    @SettingsWrite(key = "maximumReachMeters", formerKeys = {"maximumReachInMeters"}, level = SettingsKeyLevel.UNCOMMON,
-        description = "A distance in metres")
-    public void setMaximumReachMeters(double maximumReachMeters) {
-      this.maximumReachMeters = maximumReachMeters;
-    }
-
-    /** @return the text */
-    @SettingsRead(key = "name")
-    public String getName() {
-      return name;
-    }
-
-    /** @param name the text */
-    @SettingsWrite(key = "name", level = SettingsKeyLevel.STANDARD, description = "A text")
-    public void setName(String name) {
-      this.name = name;
-    }
-
-    /** @return the choice */
-    @SettingsRead(key = "enabled")
-    public boolean isEnabled() {
-      return enabled;
-    }
-
-    /** @param enabled the choice */
-    @SettingsWrite(key = "enabled", level = SettingsKeyLevel.COMMON, description = "A yes or no choice")
-    public void setEnabled(boolean enabled) {
-      this.enabled = enabled;
-    }
-
-    /** @return the whole number */
-    @SettingsRead(key = "seed")
-    public long getSeed() {
-      return seed;
-    }
-
-    /** @param seed the whole number */
-    @SettingsWrite(key = "seed", level = SettingsKeyLevel.RARE, description = "A whole number")
-    public void setSeed(long seed) {
-      this.seed = seed;
-    }
-
-    /** @return the enum value */
-    @SettingsRead(key = "kind")
-    public TestKind getKind() {
-      return kind;
-    }
-
-    /** @param kind the enum value */
-    @SettingsWrite(key = "kind", level = SettingsKeyLevel.COMMON, description = "An enum value")
-    public void setKind(TestKind kind) {
-      this.kind = kind;
-    }
-
-    /** @return the path */
-    @SettingsRead(key = "inputFile")
-    public Path getInputFile() {
-      return inputFile;
-    }
-
-    /** @param inputFile the path */
-    @SettingsWrite(key = "inputFile", level = SettingsKeyLevel.STANDARD, description = "A path")
-    public void setInputFile(Path inputFile) {
-      this.inputFile = inputFile;
-    }
-
-    /** @return the folder */
-    @SettingsRead(key = "outputFolder")
-    public File getOutputFolder() {
-      return outputFolder;
-    }
-
-    /** @param outputFolder the folder */
-    @SettingsWrite(key = "outputFolder", level = SettingsKeyLevel.STANDARD, description = "A folder")
-    public void setOutputFolder(File outputFolder) {
-      this.outputFolder = outputFolder;
-    }
-
-    /** @return the location */
-    @SettingsRead(key = "inputSource")
-    public URL getInputSource() {
-      return inputSource;
-    }
-
-    /** @param inputSource the location */
-    @SettingsWrite(key = "inputSource", level = SettingsKeyLevel.STANDARD, description = "A location")
-    public void setInputSource(URL inputSource) {
-      this.inputSource = inputSource;
-    }
-
-    /** @return the number */
-    @SettingsRead(key = "threshold")
-    public Number getThreshold() {
-      return threshold;
-    }
-
-    /** @param threshold the number */
-    @SettingsWrite(key = "threshold", level = SettingsKeyLevel.UNCOMMON, description = "A whole or decimal number")
-    public void setThreshold(Number threshold) {
-      this.threshold = threshold;
-    }
-
-    /** @return the types */
-    @SettingsRead(key = "types")
-    public List<String> getTypes() {
-      return Collections.unmodifiableList(types);
-    }
-
-    /** @param types replacing the types */
-    @SettingsWrite(key = "types", level = SettingsKeyLevel.STANDARD, description = "Types, replacing the defaults")
-    public void setTypes(List<String> types) {
-      this.types.clear();
-      this.types.addAll(types);
-    }
-
-    /** @param type to add */
-    @SettingsWrite(key = "types+", effect = SettingsKeyEffect.ADD_EACH, level = SettingsKeyLevel.STANDARD,
-        description = "Types on top")
-    public void activateType(String type) {
-      if (!types.contains(type)) {
-        types.add(type);
-      }
-    }
-
-    /** @param type to remove */
-    @SettingsWrite(key = "types-", effect = SettingsKeyEffect.REMOVE_EACH, level = SettingsKeyLevel.STANDARD,
-        description = "Types left out")
-    public void deactivateType(String type) {
-      types.remove(type);
-    }
-
-    /** @return the excluded ids */
-    @SettingsRead(key = "excludedIds")
-    public Set<Long> getExcludedIds() {
-      return Collections.unmodifiableSet(excludedIds);
-    }
-
-    /** @param id to exclude */
-    @SettingsWrite(key = "excludedIds", effect = SettingsKeyEffect.ADD_EACH, level = SettingsKeyLevel.UNCOMMON,
-        description = "Ids left out")
-    public void excludeId(long id) {
-      excludedIds.add(id);
-    }
-
-    /** @return the groups */
-    @SettingsRead(key = "groups")
-    public List<long[]> getGroups() {
-      return Collections.unmodifiableList(groups);
-    }
-
-    /** @param ids of one group */
-    @SettingsWrite(key = "groups", effect = SettingsKeyEffect.ADD_EACH, level = SettingsKeyLevel.UNCOMMON,
-        description = "Groups of ids, one group per entry")
-    public void addGroup(long... ids) {
-      groups.add(ids);
-    }
-
-    /** @return the kinds overridden */
-    @SettingsRead(key = "kindOverrides")
-    public Map<Long, UserOverride<TestKind>> getKindOverrides() {
-      return Collections.unmodifiableMap(kindOverrides);
-    }
-
-    /**
-     * @param id to override
-     * @param kind to give it
-     */
-    @SettingsWrite(key = "kindOverrides", effect = SettingsKeyEffect.PUT_EACH, level = SettingsKeyLevel.UNCOMMON,
-        description = "Kinds by id, in place of what the input says")
-    public void overrideKind(long id, UserOverride<TestKind> kind) {
-      kindOverrides.put(id, kind);
-    }
-
-    /** @return the lanes overridden */
-    @SettingsRead(key = "lanesOverrides")
-    public Map<Long, UserOverride<TestLanes>> getLanesOverrides() {
-      return Collections.unmodifiableMap(lanesOverrides);
-    }
-
-    /**
-     * @param id to override
-     * @param lanes to give it
-     */
-    @SettingsWrite(key = "lanesOverrides", effect = SettingsKeyEffect.PUT_EACH, level = SettingsKeyLevel.UNCOMMON,
-        description = "Lanes by id, in place of what the input says")
-    public void overrideLanes(long id, UserOverride<TestLanes> lanes) {
-      lanesOverrides.put(id, lanes);
-    }
-
-    /** @return the nested settings */
-    @SettingsSection(key = "nested", level = SettingsKeyLevel.RARE,
-        description = "Settings nested in the test settings")
-    public TestNestedSettings getNested() {
-      return nested;
-    }
-  }
-
-  /** Settings of the section {@code other}, under the same header */
-  @SettingsHeader(key = "planitTestSettings", version = 1)
-  @SettingsSection(key = "other", level = SettingsKeyLevel.RARE,
-      description = "Settings of another section under the same header")
-  public static final class TestOtherSettings {
-
-    /** a text */
-    private String name = "default";
-
-    /** @return the text */
-    @SettingsRead(key = "name")
-    public String getName() {
-      return name;
-    }
-
-    /** @param name the text */
-    @SettingsWrite(key = "name", level = SettingsKeyLevel.STANDARD, description = "A text")
-    public void setName(String name) {
-      this.name = name;
-    }
-  }
-
-  /** Settings filling no section themselves, holding the settings of both sections */
-  public static final class TestHolderSettings {
-
-    /** settings of the section test */
-    private final TestSettings test = new TestSettings();
-
-    /** settings of the section other */
-    private final TestOtherSettings other = new TestOtherSettings();
-
-    /** @return the settings of the section test */
-    public TestSettings getTest() {
-      return test;
-    }
-
-    /** @return the settings of the section other */
-    public TestOtherSettings getOther() {
-      return other;
-    }
-  }
-
-  /** Settings with two constructors taking top level values, which is refused */
-  public static final class TestTwoTopLevelValueConstructors {
-
-    /** @param country a top level value */
-    public TestTwoTopLevelValueConstructors(
-        @SettingsTopLevelValue(key = "country", description = "The country the settings are made for") String country) {
-    }
-
-    /**
-     * @param country a top level value
-     * @param region another top level value
-     */
-    public TestTwoTopLevelValueConstructors(
-        @SettingsTopLevelValue(key = "country", description = "The country the settings are made for") String country,
-        @SettingsTopLevelValue(key = "region", description = "The region the settings are made for") String region) {
-    }
-  }
-
-  /** Settings with a constructor taking a top level value and another value, which is refused */
-  public static final class TestPartlyTopLevelValueConstructor {
-
-    /**
-     * @param country a top level value
-     * @param region not a top level value
-     */
-    public TestPartlyTopLevelValueConstructor(
-        @SettingsTopLevelValue(key = "country", description = "The country the settings are made for") String country,
-        String region) {
-    }
-  }
-
-  /** Settings with a constructor taking a top level value that is not text, which is refused */
-  public static final class TestNonTextTopLevelValue {
-
-    /** @param year a top level value as a number */
-    public TestNonTextTopLevelValue(
-        @SettingsTopLevelValue(key = "year", description = "The year the settings are made for") int year) {
-    }
-  }
-
-  /** A range, which cannot change once made, so only a converter can make it from a source */
-  public static final class TestRange {
-
-    /** the smallest value */
-    private final int min;
-
-    /** the largest value */
-    private final int max;
-
-    /**
-     * Constructor
-     *
-     * @param min the smallest value
-     * @param max the largest value
-     */
-    public TestRange(int min, int max) {
-      this.min = min;
-      this.max = max;
-    }
-
-    /** @return the smallest value */
-    public int getMin() {
-      return min;
-    }
-
-    /** @return the largest value */
-    public int getMax() {
-      return max;
-    }
-
-    @Override
-    public boolean equals(Object other) {
-      return other instanceof TestRange && min == ((TestRange) other).min && max == ((TestRange) other).max;
-    }
-
-    @Override
-    public int hashCode() {
-      return Objects.hash(min, max);
-    }
-  }
-
-  /** Converter of a range written as {@code {min: 1, max: 5}}, refusing a smallest value above the largest */
-  public static final class TestRangeConverter implements SettingsValueConverter<TestRange> {
-
-    @Override
-    public Class<TestRange> getValueType() {
-      return TestRange.class;
-    }
-
-    @Override
-    public TestRange fromPlainValue(Object plainValue) {
-      var fields = SimpleYamlReader.asMap(plainValue);
-      var min = Integer.parseInt(SimpleYamlReader.asText(fields.get("min")));
-      var max = Integer.parseInt(SimpleYamlReader.asText(fields.get("max")));
-      if (min > max) {
-        throw new IllegalArgumentException(String.format("Range from %d to %d is empty", min, max));
-      }
-      return new TestRange(min, max);
-    }
-
-    @Override
-    public Object toPlainValue(TestRange range) {
-      return Map.of("min", String.valueOf(range.getMin()), "max", String.valueOf(range.getMax()));
-    }
-  }
-
-  /** Base of the settings of the top level test sources, giving their header and their key at the top level, a range */
-  @SettingsHeader(key = "planitTopLevelTestSettings", version = 1)
-  public abstract static class TestTopLevelKeyedSettings {
-
-    /** a range, null when not given */
-    private TestRange range;
-
-    /** @return the range */
-    @SettingsRead(key = "range")
-    public TestRange getRange() {
-      return range;
-    }
-
-    /** @param range the range */
-    @SettingsWrite(key = "range", level = SettingsKeyLevel.STANDARD, description = "A range")
-    public void setRange(TestRange range) {
-      this.range = range;
-    }
-  }
-
-  /** Settings of the section {@code network} of the top level test sources */
-  @SettingsSection(key = "network", level = SettingsKeyLevel.STANDARD, description = "Settings of the network")
-  public static final class TestTopLevelNetworkSettings extends TestTopLevelKeyedSettings {
-
-    /** a text */
-    private String name = "default";
-
-    /** @return the text */
-    @SettingsRead(key = "name")
-    public String getName() {
-      return name;
-    }
-
-    /** @param name the text */
-    @SettingsWrite(key = "name", level = SettingsKeyLevel.STANDARD, description = "A text")
-    public void setName(String name) {
-      this.name = name;
-    }
-  }
-
-  /** Settings of the section {@code transport} of the top level test sources, with no key of their own */
-  @SettingsSection(key = "transport", level = SettingsKeyLevel.STANDARD,
-      description = "Settings of the transport, with no key of their own")
-  public static final class TestTopLevelTransportSettings extends TestTopLevelKeyedSettings {
-  }
-
-  /** Settings filling no section themselves, holding the settings of both sections of the top level test sources */
-  public static final class TestTopLevelHolderSettings {
-
-    /** settings of the section network */
-    private final TestTopLevelNetworkSettings network = new TestTopLevelNetworkSettings();
-
-    /** settings of the section transport */
-    private final TestTopLevelTransportSettings transport = new TestTopLevelTransportSettings();
-
-    /** @return the settings of the section network */
-    public TestTopLevelNetworkSettings getNetwork() {
-      return network;
-    }
-
-    /** @return the settings of the section transport */
-    public TestTopLevelTransportSettings getTransport() {
-      return transport;
-    }
-  }
-
-  /** A section nested in the order test settings, adding to their record when its key is applied */
-  public static final class TestOrderNestedSettings {
-
-    /** the record of the keys applied, shared with the settings holding this section */
-    private final List<String> calls;
-
-    /** name of this section in the record */
-    private final String name;
-
-    /**
-     * Constructor
-     *
-     * @param calls the record to add to
-     * @param name of this section in the record
-     */
-    public TestOrderNestedSettings(List<String> calls, String name) {
-      this.calls = calls;
-      this.name = name;
-    }
-
-    /** @param value a value, recorded as applied */
-    @SettingsWrite(key = "value", level = SettingsKeyLevel.RARE, description = "A value")
-    public void setValue(String value) {
-      calls.add(name + ".value");
-    }
-  }
-
-  /** Base of the settings of the order test sources: their header, their record and a key at their top level */
-  @SettingsHeader(key = "planitOrderTestSettings", version = 1)
-  public abstract static class TestOrderKeyedSettings {
-
-    /** the record of the keys applied, in the order applied, shared by every section */
-    private final List<String> calls;
-
-    /**
-     * Constructor
-     *
-     * @param calls the record to add to
-     */
-    protected TestOrderKeyedSettings(List<String> calls) {
-      this.calls = calls;
-    }
-
-    /**
-     * Add a key to the record
-     *
-     * @param call the key applied
-     */
-    protected void record(String call) {
-      calls.add(call);
-    }
-
-    /** @param mark a mark at the top level, recorded as applied */
-    @SettingsWrite(key = "mark", level = SettingsKeyLevel.STANDARD, description = "A mark")
-    public void setMark(String mark) {
-      record("mark");
-    }
-  }
-
-  /** Settings of the section {@code first} of the order test sources, with a list key and two nested sections */
-  @SettingsSection(key = "first", level = SettingsKeyLevel.STANDARD,
-      description = "The first section, with a list key and two nested sections")
-  public static final class TestOrderFirstSettings extends TestOrderKeyedSettings {
-
-    /** the nested section of level rare */
-    private final TestOrderNestedSettings rare;
-
-    /** the nested section of level standard */
-    private final TestOrderNestedSettings standard;
-
-    /** @param calls the record to add to */
-    public TestOrderFirstSettings(List<String> calls) {
-      super(calls);
-      this.rare = new TestOrderNestedSettings(calls, "rare");
-      this.standard = new TestOrderNestedSettings(calls, "standard");
-    }
-
-    /** @param name a text, recorded as applied */
-    @SettingsWrite(key = "name", level = SettingsKeyLevel.STANDARD, description = "A text")
-    public void setName(String name) {
-      record("first.name");
-    }
-
-    /** @param types replacing the types, recorded as applied */
-    @SettingsWrite(key = "types", level = SettingsKeyLevel.STANDARD, description = "Types")
-    public void setTypes(List<String> types) {
-      record("first.types");
-    }
-
-    /** @param type to add, recorded as applied */
-    @SettingsWrite(key = "types+", effect = SettingsKeyEffect.ADD_EACH, level = SettingsKeyLevel.STANDARD,
-        description = "Types on top")
-    public void activateType(String type) {
-      record("first.types+");
-    }
-
-    /** @param type to remove, recorded as applied */
-    @SettingsWrite(key = "types-", effect = SettingsKeyEffect.REMOVE_EACH, level = SettingsKeyLevel.STANDARD,
-        description = "Types left out")
-    public void deactivateType(String type) {
-      record("first.types-");
-    }
-
-    /** @return the nested section of level rare */
-    @SettingsSection(key = "rare", level = SettingsKeyLevel.RARE, description = "A nested section of level rare")
-    public TestOrderNestedSettings getRare() {
-      return rare;
-    }
-
-    /** @return the nested section of level standard */
-    @SettingsSection(key = "standard", level = SettingsKeyLevel.STANDARD,
-        description = "A nested section of level standard")
-    public TestOrderNestedSettings getStandard() {
-      return standard;
-    }
-  }
-
-  /** Settings of the section {@code second} of the order test sources */
-  @SettingsSection(key = "second", level = SettingsKeyLevel.STANDARD, description = "The second section")
-  public static final class TestOrderSecondSettings extends TestOrderKeyedSettings {
-
-    /** @param calls the record to add to */
-    public TestOrderSecondSettings(List<String> calls) {
-      super(calls);
-    }
-
-    /** @param name a text, recorded as applied */
-    @SettingsWrite(key = "name", level = SettingsKeyLevel.STANDARD, description = "A text")
-    public void setName(String name) {
-      record("second.name");
-    }
-  }
-
-  /** Settings holding both sections of the order test sources, which share one record */
-  public static final class TestOrderHolderSettings {
-
-    /** the record of the keys applied, in the order applied */
-    private final List<String> calls = new ArrayList<>();
-
-    /** settings of the section first */
-    private final TestOrderFirstSettings first = new TestOrderFirstSettings(calls);
-
-    /** settings of the section second */
-    private final TestOrderSecondSettings second = new TestOrderSecondSettings(calls);
-
-    /** @return the settings of the section first */
-    public TestOrderFirstSettings getFirst() {
-      return first;
-    }
-
-    /** @return the settings of the section second */
-    public TestOrderSecondSettings getSecond() {
-      return second;
-    }
-
-    /** @return the record of the keys applied, in the order applied */
-    public List<String> getCalls() {
-      return calls;
-    }
-  }
-
-  /** Base of the flat test settings, declaring a key above the class giving their header, as converter bases do */
-  public abstract static class TestFlatBaseSettings {
-
-    /** a folder, as text */
-    private String outputDirectory = "default";
-
-    /** @return the folder */
-    @SettingsRead(key = "outputDirectory")
-    public String getOutputDirectory() {
-      return outputDirectory;
-    }
-
-    /** @param outputDirectory the folder */
-    @SettingsWrite(key = "outputDirectory", level = SettingsKeyLevel.STANDARD, description = "A folder, as text")
-    public void setOutputDirectory(String outputDirectory) {
-      this.outputDirectory = outputDirectory;
-    }
-  }
-
-  /** Settings filling no section, so every key of their class sits at the top level, inherited ones included */
-  @SettingsHeader(key = "planitFlatTestSettings", version = 1)
-  public static class TestFlatSettings extends TestFlatBaseSettings {
-
-    /** a file name */
-    private String fileName = "default.xml";
-
-    /** @return the file name */
-    @SettingsRead(key = "fileName")
-    public String getFileName() {
-      return fileName;
-    }
-
-    /** @param fileName the file name */
-    @SettingsWrite(key = "fileName", level = SettingsKeyLevel.STANDARD, description = "A file name")
-    public void setFileName(String fileName) {
-      this.fileName = fileName;
-    }
-  }
-
-  /**
-   * Nested settings, filling no section, with a key of their own besides those of the flat test settings, and the
-   * folder key of their base class repeated on an override, as a class does to describe an inherited key for itself
-   */
-  public static final class TestFlatNestedSettings extends TestFlatSettings {
-
-    /** a yes or no choice */
-    private boolean removeDangling = true;
-
-    /** @return the choice */
-    @SettingsRead(key = "removeDangling")
-    public boolean isRemoveDangling() {
-      return removeDangling;
-    }
-
-    /** @param removeDangling the choice */
-    @SettingsWrite(key = "removeDangling", level = SettingsKeyLevel.UNCOMMON, description = "A yes or no choice")
-    public void setRemoveDangling(boolean removeDangling) {
-      this.removeDangling = removeDangling;
-    }
-
-    /** @param outputDirectory the folder */
-    @Override
-    @SettingsWrite(key = "outputDirectory", level = SettingsKeyLevel.STANDARD, description = "A folder, as text")
-    public void setOutputDirectory(String outputDirectory) {
-      super.setOutputDirectory(outputDirectory);
-    }
-  }
-
-  /** Settings naming the file of the next settings of their own kind, so files can name each other in a loop */
-  public static final class TestFlatChainSettings extends TestFlatSettings {
-
-    /** the next settings, made when first asked for */
-    private TestFlatChainSettings next;
-
-    /** @return the next settings */
-    @SettingsFileReference(key = "next", level = SettingsKeyLevel.RARE,
-        description = "The settings file of the next settings")
-    public TestFlatChainSettings getNext() {
-      if (next == null) {
-        next = new TestFlatChainSettings();
-      }
-      return next;
-    }
-  }
-
-  /** Settings holding two nested settings, each made from the file a key names, as intermodal settings hold theirs */
-  public static final class TestFlatHolderSettings {
-
-    /** the nested network settings */
-    private final TestFlatNestedSettings network = new TestFlatNestedSettings();
-
-    /** the nested zoning settings */
-    private final TestFlatSettings zoning = new TestFlatSettings();
-
-    /** @return the nested network settings */
-    @SettingsFileReference(key = "network", level = SettingsKeyLevel.STANDARD,
-        description = "The settings file of the nested network settings")
-    public TestFlatNestedSettings getNetwork() {
-      return network;
-    }
-
-    /** @return the nested zoning settings */
-    @SettingsFileReference(key = "zoning", level = SettingsKeyLevel.STANDARD,
-        description = "The settings file of the nested zoning settings")
-    public TestFlatSettings getZoning() {
-      return zoning;
-    }
-  }
-
-  /**
-   * Settings filling no section with values given as one text: a coordinate reference system by its code and a decimal
-   * format by its pattern
-   */
-  @SettingsHeader(key = "planitCrsAndFormatTestSettings", version = 1)
-  public static final class TestCrsAndFormatSettings {
-
-    /** a coordinate reference system, null when not given */
-    private CoordinateReferenceSystem destinationCrs;
-
-    /** a decimal format */
-    private DecimalFormat decimalFormat = new DecimalFormat("#.##");
-
-    /** @return the coordinate reference system */
-    @SettingsRead(key = "destinationCrs")
-    public CoordinateReferenceSystem getDestinationCrs() {
-      return destinationCrs;
-    }
-
-    /** @param destinationCrs the coordinate reference system */
-    @SettingsWrite(key = "destinationCrs", level = SettingsKeyLevel.STANDARD,
-        description = "A coordinate reference system, by its code")
-    public void setDestinationCrs(CoordinateReferenceSystem destinationCrs) {
-      this.destinationCrs = destinationCrs;
-    }
-
-    /** @return the decimal format */
-    @SettingsRead(key = "decimalFormat")
-    public DecimalFormat getDecimalFormat() {
-      return decimalFormat;
-    }
-
-    /** @param decimalFormat the decimal format */
-    @SettingsWrite(key = "decimalFormat", level = SettingsKeyLevel.UNCOMMON,
-        description = "A decimal format, by its pattern")
-    public void setDecimalFormat(DecimalFormat decimalFormat) {
-      this.decimalFormat = decimalFormat;
-    }
-  }
-
-  /** The schema of the test sources: the sections test and other */
-  private static final SettingsSchema TEST_SCHEMA = new SettingsSchema(TestSettings.class, TestOtherSettings.class);
-
-  /** The schema of the top level test sources: the sections network and transport, ranges made by their converter */
-  private static final SettingsSchema TOP_LEVEL_TEST_SCHEMA = new SettingsSchema(List.of(new TestRangeConverter()),
-      TestTopLevelNetworkSettings.class, TestTopLevelTransportSettings.class);
-
-  /** The schema of the order test sources: the section first, then the section second */
-  private static final SettingsSchema ORDER_TEST_SCHEMA =
-      new SettingsSchema(TestOrderFirstSettings.class, TestOrderSecondSettings.class);
-
-  /** The schema of the flat test sources: settings filling no section, every key at the top level */
-  private static final SettingsSchema FLAT_TEST_SCHEMA = new SettingsSchema(TestFlatSettings.class);
-
-  /** The schema of the test sources of a coordinate reference system and a decimal format */
-  private static final SettingsSchema CRS_AND_FORMAT_TEST_SCHEMA = new SettingsSchema(TestCrsAndFormatSettings.class);
-
-  /** The first line of every test source */
-  private static final String HEADER = "planitTestSettings: 1\n";
-
-  /** The first line of every flat test source */
-  private static final String FLAT_HEADER = "planitFlatTestSettings: 1\n";
+public class SettingsYamlLoaderTest extends SettingsTestFixtures {
 
   /**
    * A source of YAML text under the test header
@@ -974,19 +50,6 @@ public class SettingsYamlLoaderTest {
    */
   private static SettingsSource text(String body) {
     return SettingsSource.ofText(TEST_SCHEMA, body);
-  }
-
-  /**
-   * Settings made from sources of a schema
-   *
-   * @param <T> type of the settings
-   * @param schema of the sources
-   * @param settingsClass to make
-   * @param sources in order
-   * @return the settings
-   */
-  private static <T> T createFromSources(SettingsSchema schema, Class<T> settingsClass, SettingsSource... sources) {
-    return new SettingsYamlLoader(schema, List.of(sources)).create(settingsClass);
   }
 
   /**
@@ -1011,7 +74,7 @@ public class SettingsYamlLoaderTest {
       SettingsSchema schema,
       Class<?> settingsClass,
       SettingsSource... sources) {
-    return SettingsFileAssertionUtils.assertThrowsSettingsProblems(
+    return SettingsYamlAssertionUtils.assertThrowsSettingsProblems(
         () -> createFromSources(schema, settingsClass, sources));
   }
 
@@ -1023,19 +86,6 @@ public class SettingsYamlLoaderTest {
    */
   private static List<Problem<SettingsProblemKind>> problemsOf(SettingsSource... sources) {
     return problemsOf(TEST_SCHEMA, TestSettings.class, sources);
-  }
-
-  /**
-   * Settings made from one text under the header of a schema
-   *
-   * @param <T> type of the settings
-   * @param schema of the text
-   * @param settingsClass to make
-   * @param body the lines after the header
-   * @return the settings
-   */
-  private static <T> T createFromText(SettingsSchema schema, Class<T> settingsClass, String body) {
-    return createFromSources(schema, settingsClass, SettingsSource.ofText(schema, body));
   }
 
   /**
@@ -1068,49 +118,6 @@ public class SettingsYamlLoaderTest {
   private static long count(List<Problem<SettingsProblemKind>> problems, SettingsProblemKind kind) {
     return problems.stream().filter(problem -> problem.getKind() == kind).count();
   }
-
-  /**
-   * A source of a file written in the test folder
-   *
-   * @param relativePath of the file in the test folder
-   * @param text of the file, its header included
-   * @return the source
-   * @throws IOException when the file cannot be written
-   */
-  private SettingsSource writeFile(String relativePath, String text) throws IOException {
-    Path path = tempDir.resolve(relativePath);
-    Files.createDirectories(path.getParent());
-    Files.writeString(path, text);
-    return SettingsSource.ofFile(path);
-  }
-
-  /**
-   * A source of a file written under the test header
-   *
-   * @param relativePath of the file in the test folder
-   * @param body the lines after the header
-   * @return the source
-   * @throws IOException when the file cannot be written
-   */
-  private SettingsSource file(String relativePath, String body) throws IOException {
-    return writeFile(relativePath, HEADER + body);
-  }
-
-  /**
-   * A source of a file written under the flat test header
-   *
-   * @param relativePath of the file in the test folder
-   * @param body the lines after the header
-   * @return the source
-   * @throws IOException when the file cannot be written
-   */
-  private SettingsSource flatFile(String relativePath, String body) throws IOException {
-    return writeFile(relativePath, FLAT_HEADER + body);
-  }
-
-  /** folder for the test files */
-  @TempDir
-  public Path tempDir;
 
   /** A key left out of every source keeps the default of the settings */
   @Test
@@ -1309,7 +316,7 @@ public class SettingsYamlLoaderTest {
     assertThrows(PlanItRunTimeException.class, () -> loader.create(TestNestedSettings.class));
     assertThrows(PlanItRunTimeException.class, () -> loader.create(TestTwoTopLevelValueConstructors.class));
     assertThrows(PlanItRunTimeException.class, () -> loader.create(TestPartlyTopLevelValueConstructor.class));
-    assertThrows(PlanItRunTimeException.class, () -> loader.create(TestNonTextTopLevelValue.class));
+    assertThrows(PlanItRunTimeException.class, () -> loader.create(TestUnconvertibleTopLevelValue.class));
   }
 
   /** A relative path resolves against the folder of the file it is in, and in text against the working folder */
@@ -1385,14 +392,14 @@ public class SettingsYamlLoaderTest {
   /** A key of the top level given inside a section is not a key of that section */
   @Test
   public void testTopLevelKeyInASectionIsAProblem() {
-    SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+    SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
         () -> loadTopLevel("network:\n  range: {min: 1, max: 5}\n"));
   }
 
   /** A value the converter of its type refuses is a problem, once, though the settings of two sections take the key */
   @Test
   public void testValueTheConverterRefusesIsAProblem() {
-    SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.VALUE_REFUSED,
+    SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.VALUE_REFUSED,
         () -> loadTopLevel("range: {min: 5, max: 1}\n"));
   }
 
@@ -1444,101 +451,14 @@ public class SettingsYamlLoaderTest {
   /** A key of the class of a section stays a key of that section: at the top level it is no key */
   @Test
   public void testSectionKeyAtTheTopLevelIsAProblem() {
-    SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+    SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
         () -> loadTopLevel("name: x\n"));
-  }
-
-  /**
-   * Nested settings are made from the file their key names, a relative path read against the folder of the file naming
-   * it
-   */
-  @Test
-  public void testNestedSettingsFromTheFileTheirKeyNames() throws IOException {
-    flatFile("run/nested/network.yaml", "outputDirectory: out\nremoveDangling: false\n");
-    var holder = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class,
-        flatFile("run/holder.yaml", "network: nested/network.yaml\n"));
-    assertEquals("out", holder.getNetwork().getOutputDirectory());
-    assertFalse(holder.getNetwork().isRemoveDangling());
-  }
-
-  /** Nested settings no source names keep their defaults */
-  @Test
-  public void testNestedSettingsNotNamedKeepTheirDefaults() throws IOException {
-    flatFile("run/network.yaml", "outputDirectory: out\nfileName: roads.xml\n");
-    var holder = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class,
-        flatFile("run/holder.yaml", "network: network.yaml\n"));
-    var defaults = new TestFlatSettings();
-    assertEquals(defaults.getOutputDirectory(), holder.getZoning().getOutputDirectory());
-    assertEquals(defaults.getFileName(), holder.getZoning().getFileName());
-  }
-
-  /** A named file that is missing, or headed for other settings, is one problem, found in that file */
-  @Test
-  public void testNamedFileMissingOrOfOtherSettingsIsAProblem() throws IOException {
-    var namingMissing = flatFile("a/holder.yaml", "zoning: none.yaml\n");
-    var missing = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_NOT_READ,
-        () -> createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class, namingMissing));
-    assertEquals(SettingsSource.ofFile(tempDir.resolve("a/none.yaml")).getDescription(), missing.getSource());
-
-    var otherSettings = file("b/zoning.yaml", "test:\n  name: x\n");
-    var namingOther = flatFile("b/holder.yaml", "zoning: zoning.yaml\n");
-    var otherHeader = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_HEADER,
-        () -> createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class, namingOther));
-    assertEquals(otherSettings.getDescription(), otherHeader.getSource());
-  }
-
-  /** Files naming each other in a loop are one problem, found in the file naming back, and no settings are made */
-  @Test
-  public void testFilesNamingEachOtherIsAProblem() throws IOException {
-    var namingBack = flatFile("b.yaml", "next: a.yaml\n");
-    var first = flatFile("a.yaml", "next: b.yaml\n");
-    var problem = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_REFERENCE_LOOP,
-        () -> createFromSources(FLAT_TEST_SCHEMA, TestFlatChainSettings.class, first));
-    assertEquals(namingBack.getDescription(), problem.getSource());
-  }
-
-  /**
-   * Nested settings named by a list of files are made from each in the order listed, as stacked sources are, so where
-   * two set the same key the later wins, and a list of one file names that file
-   */
-  @Test
-  public void testNestedSettingsFromAListOfFiles() throws IOException {
-    flatFile("run/shared.yaml", "outputDirectory: shared\nfileName: shared.xml\n");
-    flatFile("run/network.yaml", "outputDirectory: own\nremoveDangling: false\n");
-    var holder = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class,
-        flatFile("run/holder.yaml", "network: [shared.yaml, network.yaml]\nzoning: [shared.yaml]\n"));
-    assertEquals("own", holder.getNetwork().getOutputDirectory());
-    assertEquals("shared.xml", holder.getNetwork().getFileName());
-    assertFalse(holder.getNetwork().isRemoveDangling());
-    assertEquals("shared", holder.getZoning().getOutputDirectory());
-    assertEquals("shared.xml", holder.getZoning().getFileName());
-  }
-
-  /** A file in a list naming back the file naming the list is one problem, found in that file */
-  @Test
-  public void testLoopThroughAFileInAListIsAProblem() throws IOException {
-    flatFile("shared.yaml", "outputDirectory: out\n");
-    var namingBack = flatFile("b.yaml", "next: a.yaml\n");
-    var first = flatFile("a.yaml", "next: [shared.yaml, b.yaml]\n");
-    var problem = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_REFERENCE_LOOP,
-        () -> createFromSources(FLAT_TEST_SCHEMA, TestFlatChainSettings.class, first));
-    assertEquals(namingBack.getDescription(), problem.getSource());
-  }
-
-  /** An entry of a list of files that is no path is a problem of that entry */
-  @Test
-  public void testEntryOfAListOfFilesThatIsNoPathIsAProblem() throws IOException {
-    flatFile("run/network.yaml", "outputDirectory: out\n");
-    var holderFile = flatFile("run/holder.yaml", "network: [network.yaml, {a: b}]\n");
-    var problem = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_TYPE,
-        () -> createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class, holderFile));
-    assertEquals("network[1]", problem.getSubject());
   }
 
   /** A coordinate reference system is given by its code */
   @Test
   public void testCoordinateReferenceSystemByItsCode() {
-    var settings = createFromText(CRS_AND_FORMAT_TEST_SCHEMA, TestCrsAndFormatSettings.class,
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
         "destinationCrs: EPSG:28356\n");
     assertEquals(PlanitCrsUtils.createCoordinateReferenceSystem("EPSG:28356"), settings.getDestinationCrs());
   }
@@ -1546,28 +466,148 @@ public class SettingsYamlLoaderTest {
   /** A code naming no coordinate reference system is one problem, of that key */
   @Test
   public void testUnknownCoordinateReferenceSystemIsAProblem() {
-    var problem = SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_TYPE,
-        () -> createFromSources(CRS_AND_FORMAT_TEST_SCHEMA, TestCrsAndFormatSettings.class,
-            SettingsSource.ofText(CRS_AND_FORMAT_TEST_SCHEMA, "destinationCrs: EPSG:999999\n")));
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_TYPE,
+        () -> createFromSources(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+            SettingsSource.ofText(VALUE_TYPE_TEST_SCHEMA, "destinationCrs: EPSG:999999\n")));
     assertEquals("destinationCrs", problem.getSubject());
   }
 
   /** A decimal format is given by its pattern */
   @Test
   public void testDecimalFormatByItsPattern() {
-    var settings = createFromText(CRS_AND_FORMAT_TEST_SCHEMA, TestCrsAndFormatSettings.class,
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
         "decimalFormat: \"#.###\"\n");
     assertEquals(new DecimalFormat("#.###"), settings.getDecimalFormat());
   }
 
+  /** A duration is given as its value and unit in one key */
+  @Test
+  public void testDurationByItsValueAndUnit() {
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+        "timePeriodDuration: {value: 30, unit: MINUTE}\n");
+    assertEquals(DurationWithUnit.of(30, Unit.MINUTE), settings.getTimePeriodDuration());
+  }
+
   /**
-   * A key of nested settings, given in the source naming the files of the nested settings, is no key of the settings
-   * holding them
+   * A duration missing its unit, of a unit that is no time unit, with a field other than its value and unit, or with a
+   * value that is no number is one problem, of that key
    */
   @Test
-  public void testKeyOfNestedSettingsInTheNamingSourceIsAProblem() {
-    SettingsFileAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
-        () -> createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class,
-            SettingsSource.ofText(FLAT_TEST_SCHEMA, "outputDirectory: out\n")));
+  public void testDurationNotGivenByItsValueAndUnitIsAProblem() {
+    for (var duration : List.of("{value: 30}", "{value: 30, unit: DAY}", "{value: 30, unit: MINUTE, from: 8}",
+        "{value: half, unit: HOUR}")) {
+      var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.VALUE_REFUSED,
+          () -> createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+              "timePeriodDuration: " + duration + "\n"));
+      assertEquals("timePeriodDuration", problem.getSubject(), duration);
+    }
+  }
+
+  /** A later source giving a duration replaces its value and its unit together */
+  @Test
+  public void testLaterSourceReplacesValueAndUnitOfADuration() {
+    var settings = createFromSources(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+        SettingsSource.ofText(VALUE_TYPE_TEST_SCHEMA, "timePeriodDuration: {value: 2, unit: HOUR}\n"),
+        SettingsSource.ofText(VALUE_TYPE_TEST_SCHEMA, "timePeriodDuration: {value: 30, unit: MINUTE}\n"));
+    assertEquals(DurationWithUnit.of(30, Unit.MINUTE), settings.getTimePeriodDuration());
+  }
+
+  /**
+   * A value at the top level a constructor takes as an enum is converted to its constant, the settings made with it;
+   * without it, the constructor taking nothing makes them
+   */
+  @Test
+  public void testTopLevelValueConvertedToTheTypeTheConstructorTakes() {
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+        "kind: RAMP_METER\nseparator: \";\"\n");
+    assertEquals(TestKind.RAMP_METER, settings.getKind());
+    assertEquals(';', settings.getSeparator());
+    assertNull(createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, "separator: \";\"\n").getKind());
+  }
+
+  /**
+   * A value at the top level that does not convert to the type the constructor takes is one problem, of that key and
+   * the source giving it, also when a later source gives a value that does
+   */
+  @Test
+  public void testTopLevelValueThatDoesNotConvertIsAProblem() {
+    var wrong = SettingsSource.ofText(VALUE_TYPE_TEST_SCHEMA, "kind: RAMP\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_ENUM_VALUE,
+        () -> createFromSources(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, wrong,
+            SettingsSource.ofText(VALUE_TYPE_TEST_SCHEMA, "kind: SIGNAL\n")));
+    assertEquals("kind", problem.getSubject());
+    assertEquals(wrong.getDescription(), problem.getSource());
+  }
+
+  /** A polygon is given as a box by its edges, in degrees */
+  @Test
+  public void testPolygonAsABox() {
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+        "boundingArea: {box: {west: 151.1, east: 151.3, south: -33.95, north: -33.8}}\n");
+    var expected = PlanitJtsUtils.create2DPolygon(new Envelope(151.1, 151.3, -33.95, -33.8));
+    assertTrue(expected.equalsTopo(settings.getBoundingArea()), settings.getBoundingArea().toText());
+  }
+
+  /** A polygon is given as WKT, in degrees */
+  @Test
+  public void testPolygonAsWkt() {
+    var wkt = "POLYGON ((151.1 -33.95, 151.3 -33.95, 151.3 -33.8, 151.1 -33.8, 151.1 -33.95))";
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+        "boundingArea: {polygon: \"" + wkt + "\"}\n");
+    assertTrue(PlanitJtsUtils.createPolygonFromWkt(wkt).equalsTopo(settings.getBoundingArea()));
+  }
+
+  /**
+   * A polygon given in both forms, in neither, in another form, as a box missing edges or as WKT that is no polygon is
+   * one problem, of that key
+   */
+  @Test
+  public void testPolygonNotGivenAsABoxOrAPolygonIsAProblem() {
+    var box = "box: {west: 151.1, east: 151.3, south: -33.95, north: -33.8}";
+    for (var area : List.of("{" + box + ", polygon: \"POLYGON ((0 0, 1 0, 1 1, 0 0))\"}", "{}",
+        "{circle: {radius: 5}}", "{box: {west: 151.1, east: 151.3}}", "{polygon: \"POINT (1 1)\"}")) {
+      var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.VALUE_REFUSED,
+          () -> createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, "boundingArea: " + area + "\n"));
+      assertEquals("boundingArea", problem.getSubject(), area);
+    }
+  }
+
+  /** A coordinate is given by its latitude and longitude, in degrees, the longitude its x */
+  @Test
+  public void testCoordinateByItsLatitudeAndLongitude() {
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+        "location: {latitude: -33.86, longitude: 151.21}\n");
+    assertEquals(new Coordinate(151.21, -33.86), settings.getLocation());
+  }
+
+  /** A coordinate missing its latitude, with a field of another name or a value that is no number is one problem */
+  @Test
+  public void testCoordinateNotGivenByItsLatitudeAndLongitudeIsAProblem() {
+    for (var location : List.of("{longitude: 151.21}", "{latitude: -33.86, longitude: 151.21, height: 3}",
+        "{latitude: south, longitude: 151.21}")) {
+      var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.VALUE_REFUSED,
+          () -> createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, "location: " + location + "\n"));
+      assertEquals("location", problem.getSubject(), location);
+    }
+  }
+
+  /** Corrections of coordinates by id are written plainly or with a reason */
+  @Test
+  public void testCorrectionsOfCoordinatesWithReasons() {
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class, "locationOverrides:\n" +
+        "  a1: {value: {latitude: -33.86, longitude: 151.21}, reason: \"moved off the road\"}\n" +
+        "  b2: {latitude: -33.87, longitude: 151.2}\n");
+    assertEquals(UserOverride.of(new Coordinate(151.21, -33.86), "moved off the road"),
+        settings.getLocationOverrides().get("a1"));
+    assertEquals(UserOverride.of(new Coordinate(151.2, -33.87)), settings.getLocationOverrides().get("b2"));
+  }
+
+  /** Periods of the day are given as clock times, each start time with its end time */
+  @Test
+  public void testClockTimesAsKeysAndValues() {
+    var settings = createFromText(VALUE_TYPE_TEST_SCHEMA, TestValueTypeSettings.class,
+        "periods: {\"06:00\": \"09:59:59\", \"16:00\": \"18:00\"}\n");
+    assertEquals(Map.of(LocalTime.of(6, 0), LocalTime.of(9, 59, 59), LocalTime.of(16, 0), LocalTime.of(18, 0)),
+        settings.getPeriods());
   }
 }

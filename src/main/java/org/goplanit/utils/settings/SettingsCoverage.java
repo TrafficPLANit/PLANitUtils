@@ -21,7 +21,7 @@ import org.goplanit.utils.settings.annotations.DelegatedToSyncedInternalSettings
 import org.goplanit.utils.settings.annotations.MarksGetterOfNestedSettings;
 import org.goplanit.utils.settings.annotations.MarksMethodChangingSettings;
 import org.goplanit.utils.settings.annotations.NoSettingsKey;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
+import org.goplanit.utils.settings.annotations.NestedSettingsKey;
 import org.goplanit.utils.settings.annotations.SettingsRead;
 import org.goplanit.utils.settings.annotations.SettingsSection;
 import org.goplanit.utils.settings.annotations.SettingsWrite;
@@ -100,8 +100,8 @@ public final class SettingsCoverage {
   /**
    * Verify whether a method is a method of {@code Object} or of an interface that is not settings, declared there or
    * overriding it, such as {@code reset} and {@code logSettings} of the interfaces of converter settings,
-   * {@code writeSettingsFile} of {@link YamlWriteSettingsSupport}, or {@code equals}. Such a method keeps the life cycle
-   * of the settings rather than being one of them, so it is no key
+   * {@code writeSettingsFile} of {@link YamlWriteSettingsSupport}, or {@code equals}. Such a method keeps the life
+   * cycle of the settings rather than being one of them, so it is no key
    *
    * @param method to check
    * @return true when it is
@@ -263,7 +263,8 @@ public final class SettingsCoverage {
    */
   private static boolean takenByEverySettingsHeld(Class<?> holderClass, String key) {
     var heldClasses = Arrays.stream(holderClass.getMethods())
-        .filter(getter -> getter.isAnnotationPresent(SettingsFileReference.class)).map(Method::getReturnType)
+        .filter(getter -> getter.isAnnotationPresent(NestedSettingsKey.class))
+        .map(Method::getReturnType)
         .collect(Collectors.toList());
     return !heldClasses.isEmpty() && heldClasses.stream().allMatch(held -> findKeysAndSections(held).contains(key));
   }
@@ -349,9 +350,10 @@ public final class SettingsCoverage {
    * The settings classes that do not extend their YAML keyed class directly, so they would not inherit its keys as
    * they are
    * <p>
-   * A settings class with many methods made for code keeps its keys on a class of their own, its YAML keyed class, which
-   * it extends, so that one class shows all a settings file can say about it. This check and the three next to it keep
-   * that split as keys are added; each converter's tests give them its settings classes with their YAML keyed classes.
+   * A settings class with many methods made for code keeps its keys on a class of their own, its YAML keyed class,
+   * which it extends, so that one class shows all a settings file can say about it. This check and the three next to
+   * it keep that split as keys are added; each converter's tests give them its settings classes with their YAML keyed
+   * classes.
    * </p>
    *
    * @param yamlKeyedClassBySettingsClass each settings class with the YAML keyed class holding its keys
@@ -431,7 +433,7 @@ public final class SettingsCoverage {
 
   /**
    * The getters of nested settings without an annotation marked with {@link MarksGetterOfNestedSettings}, such as
-   * {@link SettingsSection}, {@link SettingsFileReference}, {@link SettingsRead} and {@link NoSettingsKey}, leaving out
+   * {@link SettingsSection}, {@link NestedSettingsKey}, {@link SettingsRead} and {@link NoSettingsKey}, leaving out
    * copies and those returning settings that name their own section, such as the network settings intermodal settings
    * hold
    *
@@ -454,9 +456,12 @@ public final class SettingsCoverage {
   public List<String> findKeysWithoutRead() {
     var withoutRead = new HashSet<String>();
     for (var settingsClass : settingsClasses) {
-      var readKeys = Arrays.stream(settingsClass.getMethods()).filter(method -> method.isAnnotationPresent(
-          SettingsRead.class)).map(method -> method.getAnnotation(SettingsRead.class).key()).collect(Collectors.toSet());
-      Arrays.stream(settingsClass.getMethods()).filter(method -> method.isAnnotationPresent(SettingsWrite.class))
+      var readKeys = Arrays.stream(settingsClass.getMethods())
+          .filter(method -> method.isAnnotationPresent(SettingsRead.class))
+          .map(method -> method.getAnnotation(SettingsRead.class).key())
+          .collect(Collectors.toSet());
+      Arrays.stream(settingsClass.getMethods())
+          .filter(method -> method.isAnnotationPresent(SettingsWrite.class))
           .map(method -> method.getAnnotation(SettingsWrite.class).key())
           .filter(key -> !readKeys.contains(SettingsKeyIndex.listKeyOf(key)))
           .forEach(key -> withoutRead.add(settingsClass.getSimpleName() + ": " + key));

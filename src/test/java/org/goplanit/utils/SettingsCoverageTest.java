@@ -5,7 +5,7 @@ import org.goplanit.utils.settings.annotations.CoveredBySettingsKey;
 import org.goplanit.utils.settings.annotations.DelegatedToSyncedInternalSettingsKeys;
 import org.goplanit.utils.settings.annotations.MarksGetterOfNestedSettings;
 import org.goplanit.utils.settings.annotations.MarksMethodChangingSettings;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
+import org.goplanit.utils.settings.annotations.NestedSettingsKey;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
 import org.goplanit.utils.settings.annotations.SettingsRead;
 import org.goplanit.utils.settings.annotations.SettingsWrite;
@@ -123,7 +123,7 @@ public class SettingsCoverageTest {
     private final TestNestedSettings nested = new TestNestedSettings();
 
     /** @return the settings held */
-    @SettingsFileReference(key = "nested", level = SettingsKeyLevel.STANDARD,
+    @NestedSettingsKey(key = "nested", level = SettingsKeyLevel.STANDARD,
         description = "The file of the nested settings")
     public TestNestedSettings getNested() {
       return nested;
@@ -168,7 +168,7 @@ public class SettingsCoverageTest {
     }
 
     /** @return the settings held */
-    @SettingsFileReference(key = "nested", level = SettingsKeyLevel.STANDARD,
+    @NestedSettingsKey(key = "nested", level = SettingsKeyLevel.STANDARD,
         description = "The file of the nested settings")
     public TestNestedSettings getNested() {
       return nested;

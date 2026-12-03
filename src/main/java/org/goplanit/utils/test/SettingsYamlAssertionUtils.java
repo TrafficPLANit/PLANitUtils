@@ -14,10 +14,11 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 /**
- * Checks of the settings files a converter's settings write, and of the problems a
+ * Checks of the YAML settings files a converter's settings write, and of the problems a
  * {@link ProblemsRunTimeException} holds when making settings throws it, shipped for the tests of every converter
  * <p>
  * A converter's tests hold two settings files per kind of settings: every key not at its default, and the global
@@ -30,10 +31,13 @@ import java.util.stream.Collectors;
  *
  * @author markr
  */
-public final class SettingsFileAssertionUtils {
+public final class SettingsYamlAssertionUtils {
 
-  /** the start of the line of the output directory in a settings file */
-  private static final String OUTPUT_DIRECTORY_KEY = "outputDirectory: ";
+  /**
+   * a line at the top level of a settings file giving a folder to write to, such as {@code outputDirectory: out} or
+   * {@code diagnosticsOutputDirectory: diagnostics}: its key, then its folder
+   */
+  private static final Pattern OUTPUT_DIRECTORY_LINE = Pattern.compile("^(outputDirectory|\\w+OutputDirectory): (.+)$");
 
   /**
    * Verify the lines of a file written are those expected
@@ -69,11 +73,13 @@ public final class SettingsFileAssertionUtils {
   public static void assertFileWrittenAgainBySettingsMadeFromIt(
       Function<List<SettingsSource>, ? extends YamlWriteSettingsSupport> fromYaml, Path everyKeyNotDefaultFile,
       Path folder) throws IOException {
-    /* a relative output directory is written in full, as the loader reads it against the folder of the file */
+    /* a relative folder to write to is written in full, as the loader reads it against the folder of the file */
     var expectedLines = Files.readAllLines(everyKeyNotDefaultFile).stream()
-        .map(line -> !line.startsWith(OUTPUT_DIRECTORY_KEY) ? line :
-            OUTPUT_DIRECTORY_KEY + FileUtils.resolveAgainstFolder(
-                line.substring(OUTPUT_DIRECTORY_KEY.length()), everyKeyNotDefaultFile.getParent()))
+        .map(line -> {
+          var outputDirectoryLine = OUTPUT_DIRECTORY_LINE.matcher(line);
+          return !outputDirectoryLine.matches() ? line : outputDirectoryLine.group(1) + ": " +
+              FileUtils.resolveAgainstFolder(outputDirectoryLine.group(2), everyKeyNotDefaultFile.getParent());
+        })
         .collect(Collectors.toList());
     var settings = fromYaml.apply(List.of(SettingsSource.ofFile(everyKeyNotDefaultFile)));
 

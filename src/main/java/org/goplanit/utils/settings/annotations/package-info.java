@@ -17,8 +17,10 @@
  * top level of the file and apply to every section, such as {@code retainTags: true} under the header. Settings filling
  * no section take every key of their class at the top level, whichever class declares it, so a file holds one
  * object;</li>
- * <li>{@link SettingsFileReference} on a getter of nested settings, a key naming the file the nested settings are
- * filled from;</li>
+ * <li>{@link NestedSettingsKey} on a getter of nested settings, a key giving the file the nested settings are filled
+ * from, their section's keys inline, or a list of both, sitting where the other keys of its class sit, so inside the
+ * section of settings filling one, such as {@code intermodal}, whose file then also gives the keys the nested settings
+ * share at its top level;</li>
  * <li>{@link SettingsTopLevelValue} on every parameter of the one constructor taking values at the top level of a file,
  * such as a country, which only a constructor can set;</li>
  * <li>{@link CoveredBySettingsKey} on a method that writes the same state as a key in other words, such as a form
@@ -40,7 +42,7 @@
  * <p>
  * The check knows these annotations by a mark on their definitions rather than by a list: {@link SettingsWrite},
  * {@link CoveredBySettingsKey}, {@link DelegatedToSyncedInternalSettingsKeys} and {@link NoSettingsKey} carry
- * {@link MarksMethodChangingSettings}, and {@link SettingsSection}, {@link SettingsFileReference}, {@link SettingsRead}
+ * {@link MarksMethodChangingSettings}, and {@link SettingsSection}, {@link NestedSettingsKey}, {@link SettingsRead}
  * and {@link NoSettingsKey} carry {@link MarksGetterOfNestedSettings}. A new annotation saying how a file reaches a
  * method or nested settings carries the matching mark, and the check takes it into account. The two marks explain why
  * annotations are marked this way.

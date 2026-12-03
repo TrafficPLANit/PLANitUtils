@@ -1,5 +1,6 @@
 package org.goplanit.utils.settings;
 
+import org.goplanit.utils.containers.RawValueUtils;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.exceptions.ProblemsRunTimeException;
 import org.goplanit.utils.math.TypeConversionUtil;
@@ -7,7 +8,7 @@ import org.goplanit.utils.misc.CollectionUtils;
 import org.goplanit.utils.misc.Pair;
 import org.goplanit.utils.misc.StringUtils;
 import org.goplanit.utils.reflection.ReflectionUtils;
-import org.goplanit.utils.settings.annotations.SettingsFileReference;
+import org.goplanit.utils.settings.annotations.NestedSettingsKey;
 import org.goplanit.utils.settings.annotations.SettingsKeyEffect;
 import org.goplanit.utils.settings.annotations.SettingsTopLevelValue;
 import org.goplanit.utils.settings.annotations.SettingsSection;
@@ -76,10 +77,10 @@ import java.util.stream.Stream;
  * </p>
  * <p>
  * The loader makes the settings: a value only a constructor can set, such as a country, sits at the top level of the
- * sources, and the constructor taking it ({@link SettingsTopLevelValue}) is called with it, or the constructor taking
- * nothing when no source gives it. The sections are then filled: the settings themselves when their class names a
- * section, otherwise what their getters give, found by the class each gives. Settings made in code are made with
- * their constructors as before.
+ * sources, and the constructor taking it ({@link SettingsTopLevelValue}) is called with it, converted to the type it
+ * takes, or the constructor taking nothing when no source gives it. The sections are then filled: the settings
+ * themselves when their class names a section, otherwise what their getters give, found by the class each gives.
+ * Settings made in code are made with their constructors as before.
  * </p>
  * <p>
  * Keys can also sit at the top level of the sources, next to the header, when the settings of several sections share
@@ -113,18 +114,23 @@ import java.util.stream.Stream;
  * <p>
  * calls {@code setRetainTags(true)} on the network settings and on the transport settings alike, as both inherit the
  * key, so settings holding both sections get it from one line. Inside {@code network}, {@code retainTags} is no key. A
- * value of a type that is neither a plain value nor a small section, such as an area that comes in several forms, is
- * made by the converter of its type registered on the schema ({@link SettingsValueConverter}).
+ * value of a type that is neither one value made from its text nor a small section, such as an area that comes in
+ * several forms, is made by the converter of its type registered on the schema ({@link SettingsValueConverter}).
  * </p>
  * <p>
  * Settings filling no section, made from a schema of their one class, take every key of their class at the top level,
  * whichever class in their class chain declares it, so a file holds the settings of one object. A getter marked with
- * {@link SettingsFileReference} names the file of nested settings, or a list of files: the nested settings the getter
- * gives are filled from each file in the order listed, as stacked sources are, a relative path read against the folder
- * of the file naming it, as they would be filled from those files on their own, and nested settings no file names keep
- * their settings. A named file
- * that cannot be read, has another header, or names, directly or through others, a file being read is a problem of
- * its own.
+ * {@link NestedSettingsKey} gives nested settings by a key whose value is a file, keys given inline, or a list of
+ * both: the nested settings the getter gives are filled from each in the order listed, as stacked sources are, a
+ * relative path read against the folder of the file naming it, as they would be filled from that file on their own,
+ * inline keys as their section would be, and nested settings the key does not give keep their settings. Settings
+ * filling a section that hold nested settings read with the same schema hand them the keys at their top level
+ * ({@link SettingsSchema#getSettingsTakingTopLevelKeysOf(Object)}), so one file can hold every one of their settings.
+ * A named file starts with the header of the nested settings: the header of the file naming it, or,
+ * when the nested settings give a schema of another header, as another converter's settings do, that schema's, the
+ * file then read with that schema, its sections and value converters
+ * ({@link SettingsSchema#getSchemaOfNestedSettings(Object)}). A named file that cannot be read, has another header, or
+ * names, directly or through others, a file being read is a problem of its own.
  * </p>
  * <p>
  * The loader knows no settings class, so any settings can be filled from files by annotating their methods, and they
@@ -208,7 +214,7 @@ public final class SettingsYamlLoader {
     if (!(value instanceof Map)) {
       return false;
     }
-    var keys = SimpleYamlReader.asMap(value).keySet();
+    var keys = RawValueUtils.asMap(value).keySet();
     return keys.contains(UserOverride.VALUE_FIELD) &&
         Set.of(UserOverride.VALUE_FIELD, UserOverride.REASON_FIELD).containsAll(keys);
   }
@@ -231,14 +237,32 @@ public final class SettingsYamlLoader {
   /** each source with a right header, with the values at its top level */
   private final List<Pair<SettingsSource, Map<String, Object>>> parsedSources = new ArrayList<>();
 
-  /** problems found so far */
-  private final Problems<SettingsProblemKind> problems = new Problems<>();
+  /** problems found so far, shared with the loaders of nested settings of another schema */
+  private final Problems<SettingsProblemKind> problems;
 
-  /** warnings found so far */
-  private final List<Problem<SettingsProblemKind>> warnings = new ArrayList<>();
+  /** warnings found so far, shared with the loaders of nested settings of another schema */
+  private final List<Problem<SettingsProblemKind>> warnings;
 
-  /** the files being read, the source applied first, so a file of nested settings naming one of them back is found */
-  private final Deque<String> filesBeingRead = new ArrayDeque<>();
+  /**
+   * the files being read, the source applied first, so a file of nested settings naming one of them back is found;
+   * shared with the loaders of nested settings of another schema
+   */
+  private final Deque<String> filesBeingRead;
+
+  /**
+   * Constructor of the loader of nested settings of another schema, sharing the problems, warnings and files being read
+   * of the loader of the file naming theirs, so their file is read with their own schema while loading still stops
+   * with every problem of every file together
+   *
+   * @param schema of the nested settings
+   * @param namingLoader the loader of the file naming the file of the nested settings
+   */
+  private SettingsYamlLoader(SettingsSchema schema, SettingsYamlLoader namingLoader) {
+    this.schema = schema;
+    this.problems = namingLoader.problems;
+    this.warnings = namingLoader.warnings;
+    this.filesBeingRead = namingLoader.filesBeingRead;
+  }
 
   /**
    * Record a problem
@@ -253,20 +277,32 @@ public final class SettingsYamlLoader {
   }
 
   /**
-   * The text of a key at the top level of the sources
+   * The value of a key at the top level of the sources that the constructor of the settings takes, as the type the
+   * constructor takes it as, a relative path read against the folder of the source giving it
    *
+   * @param index of the keys of the settings
    * @param key at the top level
-   * @return the text the last source giving the key as a single value gives, null when none does
+   * @return the value the last source giving the key as a single value gives, null when none does or when its text does
+   *     not convert, which is a problem of that source recorded where it is applied
    */
-  private String findTopLevelText(String key) {
+  private Object findTopLevelValue(SettingsKeyIndex index, String key) {
     String found = null;
+    SettingsSource foundIn = null;
     for (var parsed : parsedSources) {
-      var text = SimpleYamlReader.asText(parsed.second().get(key));
+      var text = RawValueUtils.asText(parsed.second().get(key));
       if (text != null) {
         found = text;
+        foundIn = parsed.first();
       }
     }
-    return found;
+    if (found == null) {
+      return null;
+    }
+    try {
+      return TypeConversionUtil.fromString(found, index.findTopLevelValueType(key), foundIn.getBaseFolder());
+    } catch (IllegalArgumentException e) {
+      return null;
+    }
   }
 
   /**
@@ -291,7 +327,7 @@ public final class SettingsYamlLoader {
       addProblem(SettingsProblemKind.UNREADABLE_TEXT, source, "", "Holds no keys at its top level");
       return null;
     }
-    return isHeaderRight(SimpleYamlReader.asMap(topLevel), source) ? SimpleYamlReader.asMap(topLevel) : null;
+    return isHeaderRight(RawValueUtils.asMap(topLevel), source) ? RawValueUtils.asMap(topLevel) : null;
   }
 
   /**
@@ -305,7 +341,7 @@ public final class SettingsYamlLoader {
     var header = schema.getHeader();
     var firstKey = topLevel.isEmpty() ? null : topLevel.keySet().iterator().next();
     if (header.key().equals(firstKey)) {
-      var version = SimpleYamlReader.asText(topLevel.get(firstKey));
+      var version = RawValueUtils.asText(topLevel.get(firstKey));
       if (String.valueOf(header.version()).equals(version)) {
         return true;
       }
@@ -340,38 +376,45 @@ public final class SettingsYamlLoader {
 
   /**
    * Apply the top level of a source, with the source among the files being read while it applies: each key at the top
-   * level, in the order of the source, to the settings themselves when they fill no section, otherwise to the settings
-   * of every section, a key naming the file of nested settings filling those nested settings; then each section to its
-   * settings, in the order of the schema, recording keys outside the schema and sections the settings do not take
+   * level, in the order of the source, to the settings {@link SettingsSchema#getSettingsTakingTopLevelKeysOf(Object)}
+   * gives, a key giving nested settings filling those nested settings; then each section to its settings, in the order
+   * of the schema, recording keys outside the schema and sections the settings do not take
    * <p>
    * One method serves the sources given and the files of nested settings alike, so the file of nested settings is read
    * exactly as it would be were the nested settings made on their own. Each source stays among the files being read
    * while it applies, which is how a file of nested settings naming a file further up is found: {@code a.yaml} naming
-   * {@code b.yaml}, which names
-   * {@code a.yaml} again, for example.
+   * {@code b.yaml}, which names {@code a.yaml} again, for example. A value the constructor takes is read before the
+   * settings are made from the sources given; the nested settings are made already when their file is read, so there
+   * such a value is only compared with the one they were made with.
    * </p>
    *
    * @param source the top level is of
    * @param topLevel values of the source
    * @param settings to apply it to
    * @param settingsBySectionKey the settings each top level section fills, empty when the settings fill no section
+   * @param ofNestedSettings true when the top level is that of the file of nested settings, or keys given inline for
+   *     nested settings filling no section, false for a source given
    */
   private void applyTopLevel(SettingsSource source, Map<String, Object> topLevel, Object settings,
-      Map<String, Object> settingsBySectionKey) {
+      Map<String, Object> settingsBySectionKey, boolean ofNestedSettings) {
     var index = SettingsKeyIndex.of(settings.getClass());
-    Collection<Object> topLevelKeySettings =
-        settingsBySectionKey.isEmpty() ? List.of(settings) : settingsBySectionKey.values();
+    var topLevelKeySettings = schema.getSettingsTakingTopLevelKeysOf(settings);
     filesBeingRead.push(source.getDescription());
     for (var entry : topLevel.entrySet()) {
       var key = entry.getKey();
       if (key.equals(schema.getHeader().key()) || schema.isSectionKey(key)) {
         continue;
       }
-      var fileReferenceGetter = index.findFileReferenceGetter(key);
+      var nestedSettingsGetter = index.findNestedSettingsGetter(key);
       if (index.getTopLevelValueKeys().contains(key)) {
-        isKindOf(entry.getValue(), String.class, key, source);
-      } else if (fileReferenceGetter != null) {
-        applyFileReference(fileReferenceGetter, entry.getValue(), settings, key, source);
+        if (isKindOf(entry.getValue(), String.class, key, source)) {
+          var value = convertText((String) entry.getValue(), index.findTopLevelValueType(key), key, source);
+          if (ofNestedSettings && value != FAILED) {
+            checkAgainstValueMadeWith(key, value, settings, index, source);
+          }
+        }
+      } else if (nestedSettingsGetter != null && index.isAtTopLevel(nestedSettingsGetter)) {
+        applyNestedSettingsKey(nestedSettingsGetter, entry.getValue(), settings, key, source);
       } else {
         applyTopLevelKey(key, entry.getValue(), topLevelKeySettings, source);
       }
@@ -390,36 +433,147 @@ public final class SettingsYamlLoader {
   }
 
   /**
-   * Fill nested settings from the settings file a key names, or from each file of a list in the order listed, as
-   * stacked sources are, a relative path read against the folder of the source naming it. A list is read as entries, so
-   * a problem names the entry, and no file is read when an entry is refused
+   * Compare a value the constructor of nested settings takes, given at the top level of their file, with the value
+   * they were made with, as the file naming theirs gave it, recording a problem when the two differ, or when they were
+   * made with none
    *
-   * @param getter of the nested settings
-   * @param value of the key, the path of a file or a list of them
-   * @param settings holding the nested settings
-   * @param keyPath of the key
-   * @param source naming the files
+   * @param key of the value
+   * @param value as given in the file of the nested settings, converted
+   * @param nestedSettings made already
+   * @param index of the settings keys of the nested settings
+   * @param source the file of the nested settings
    */
-  private void applyFileReference(Method getter, Object value, Object settings, String keyPath, SettingsSource source) {
-    Object paths;
-    if (value instanceof List) {
-      paths = convertEntries(value, Path.class, keyPath, source);
-    } else {
-      var path = isKindOf(value, String.class, keyPath, source) ?
-          convertText((String) value, Path.class, keyPath, source) : FAILED;
-      paths = path == FAILED ? FAILED : List.of(path);
-    }
-    if (paths == FAILED) {
-      return;
-    }
-    for (var path : (List<?>) paths) {
-      fillNestedSettingsFromFile(getter, (Path) path, settings, keyPath, source);
+  private void checkAgainstValueMadeWith(String key, Object value, Object nestedSettings, SettingsKeyIndex index,
+      SettingsSource source) {
+    var madeWith = index.readValue(nestedSettings, key);
+    if (!value.equals(madeWith)) {
+      addProblem(SettingsProblemKind.VALUE_REFUSED, source, key, String.format(
+          "Given as %s, while these settings are made with %s, as the file naming this one gives", value,
+          madeWith == null ? "none" : madeWith));
     }
   }
 
   /**
-   * Fill nested settings from one settings file, as they would be filled from that file on their own. A file being
-   * read already is a loop, recorded and not read again, so files naming each other do not go on without end
+   * One value given for nested settings, as what fills them: the path of a settings file, read against the folder of
+   * the source naming it, or keys given inline, a map
+   *
+   * @param value given
+   * @param keyPath of the value, that of the key or of a list entry
+   * @param source it is in
+   * @return a path, the map, or FAILED with the problem recorded
+   */
+  private Object convertNestedSettingsValue(Object value, String keyPath, SettingsSource source) {
+    if (value instanceof Map) {
+      return value;
+    }
+    if (!(value instanceof String)) {
+      addProblem(SettingsProblemKind.WRONG_TYPE, source, keyPath,
+          "Expected the path of a settings file, or keys with values");
+      return FAILED;
+    }
+    return convertText((String) value, Path.class, keyPath, source);
+  }
+
+  /**
+   * Fill nested settings from what a key giving them gives: the settings file it names, keys given inline, or each of
+   * a list of those in the order listed, as stacked sources are, a later entry winning. A list is read as entries, so a
+   * problem names the entry, and nothing is applied when an entry is refused
+   * <p>
+   * Files and inline keys share one key so a file holding nested settings can give all their settings itself and still
+   * name a file where one is shared, or swapped between runs: {@code network: [{highway: {active: true}}, high.yaml]}
+   * applies the network keys given inline, then those of {@code high.yaml} over them. Every entry is checked before any
+   * applies, so a mistake in one entry leaves the nested settings as they were.
+   * </p>
+   *
+   * @param getter of the nested settings
+   * @param value of the key: the path of a file, keys with values, or a list of them
+   * @param settings holding the nested settings
+   * @param keyPath of the key
+   * @param source holding the key
+   */
+  private void applyNestedSettingsKey(Method getter, Object value, Object settings, String keyPath,
+      SettingsSource source) {
+    var givenValues = value instanceof List ? (List<?>) value : List.of(value);
+    var givenPaths = new ArrayList<String>(givenValues.size());
+    var converted = new ArrayList<Object>(givenValues.size());
+    for (int entryIndex = 0; entryIndex < givenValues.size(); entryIndex++) {
+      var entryPath = value instanceof List ? RawValueUtils.appendEntryIndex(keyPath, entryIndex) : keyPath;
+      givenPaths.add(entryPath);
+      converted.add(convertNestedSettingsValue(givenValues.get(entryIndex), entryPath, source));
+    }
+    if (converted.contains(FAILED)) {
+      return;
+    }
+    for (int entryIndex = 0; entryIndex < converted.size(); entryIndex++) {
+      var entry = converted.get(entryIndex);
+      if (entry instanceof Path) {
+        fillNestedSettingsFromFile(getter, (Path) entry, settings, keyPath, source);
+      } else {
+        fillNestedSettingsFromInlineKeys(getter, RawValueUtils.asMap(entry), settings, givenPaths.get(entryIndex),
+            source);
+      }
+    }
+  }
+
+  /**
+   * The nested settings a getter gives, a getter that throws recorded as a problem
+   *
+   * @param getter of the nested settings
+   * @param settings holding them
+   * @param keyPath of the key giving them
+   * @param source holding the key
+   * @return the nested settings, or FAILED with the problem recorded
+   * @throws PlanItRunTimeException when the getter gives null, a mistake in the code
+   */
+  private Object callNestedSettingsGetter(Method getter, Object settings, String keyPath, SettingsSource source) {
+    var nestedSettings = call(getter, settings, new Object[0], keyPath, source);
+    PlanItRunTimeException.throwIfNull(nestedSettings, "Nested settings %s of %s are null", keyPath,
+        settings.getClass().getName());
+    return nestedSettings;
+  }
+
+  /**
+   * The loader of nested settings read with a schema: this one for its own schema, otherwise one of that schema sharing
+   * the problems, warnings and files being read of this one
+   *
+   * @param nestedSchema the nested settings are read with
+   * @return the loader
+   */
+  private SettingsYamlLoader loaderOfSchema(SettingsSchema nestedSchema) {
+    return nestedSchema == schema ? this : new SettingsYamlLoader(nestedSchema, this);
+  }
+
+  /**
+   * Fill nested settings from keys given inline, as their section in a file of their own fills them, nested sections
+   * included, so a key the section does not hold, a key of their top level among them, is a problem at its path; nested
+   * settings filling no section take the keys of their file, as at its top level
+   *
+   * @param getter of the nested settings
+   * @param keys given inline
+   * @param settings holding the nested settings
+   * @param keyPath of the keys
+   * @param source holding them
+   */
+  private void fillNestedSettingsFromInlineKeys(Method getter, Map<String, Object> keys, Object settings,
+      String keyPath, SettingsSource source) {
+    var nestedSettings = callNestedSettingsGetter(getter, settings, keyPath, source);
+    if (nestedSettings == FAILED) {
+      return;
+    }
+    var nestedSchema = schema.getSchemaOfNestedSettings(nestedSettings);
+    var nestedLoader = loaderOfSchema(nestedSchema);
+    if (nestedSchema.findSectionKeyOf(nestedSettings.getClass()) != null) {
+      nestedLoader.applySection(keys, nestedSettings, keyPath, source);
+    } else {
+      nestedLoader.applyTopLevel(source, keys, nestedSettings, nestedSchema.getSectionSettingsOf(nestedSettings), true);
+    }
+  }
+
+  /**
+   * Fill nested settings from one settings file, as they would be filled from that file on their own: with the schema
+   * of the nested settings ({@link SettingsSchema#getSchemaOfNestedSettings(Object)}), so the file starts with its
+   * header and is read with its sections and value converters. A file being read already is a loop, recorded and not
+   * read again, so files naming each other do not go on without end
    *
    * @param getter of the nested settings
    * @param path of the file
@@ -436,14 +590,16 @@ public final class SettingsYamlLoader {
               nestedSettingsSource.getDescription()));
       return;
     }
-    var nestedSettingsTopLevel = readTopLevel(nestedSettingsSource);
-    var nestedSettings =
-        nestedSettingsTopLevel == null ? FAILED : call(getter, settings, new Object[0], keyPath, source);
-    if (nestedSettings != FAILED) {
-      PlanItRunTimeException.throwIfNull(nestedSettings, "Nested settings %s of %s are null", keyPath,
-          settings.getClass().getName());
-      applyTopLevel(nestedSettingsSource, nestedSettingsTopLevel, nestedSettings,
-          schema.getSectionSettingsOf(nestedSettings));
+    var nestedSettings = callNestedSettingsGetter(getter, settings, keyPath, source);
+    if (nestedSettings == FAILED) {
+      return;
+    }
+    var nestedSchema = schema.getSchemaOfNestedSettings(nestedSettings);
+    var nestedLoader = loaderOfSchema(nestedSchema);
+    var nestedSettingsTopLevel = nestedLoader.readTopLevel(nestedSettingsSource);
+    if (nestedSettingsTopLevel != null) {
+      nestedLoader.applyTopLevel(nestedSettingsSource, nestedSettingsTopLevel, nestedSettings,
+          nestedSchema.getSectionSettingsOf(nestedSettings), true);
     }
   }
 
@@ -490,7 +646,7 @@ public final class SettingsYamlLoader {
     var write = index.findWrite(key);
     var former = write == null ? index.findFormerWrite(key) : null;
     var found = write != null ? write : former;
-    if (found == null || index.isTopLevelWrite(found) != atTopLevel) {
+    if (found == null || index.isAtTopLevel(found) != atTopLevel) {
       return null;
     }
     if (former != null) {
@@ -515,7 +671,7 @@ public final class SettingsYamlLoader {
       return;
     }
     var index = SettingsKeyIndex.of(settings.getClass());
-    var entries = SimpleYamlReader.asMap(value);
+    var entries = RawValueUtils.asMap(value);
     checkAddedAndRemoved(entries, path, source);
     orderOfApplying(entries, index).forEach(key -> applyEntry(key, entries.get(key), settings, index, path, source));
   }
@@ -536,19 +692,20 @@ public final class SettingsYamlLoader {
       if (!(removed instanceof List) || !(entry.getValue() instanceof List)) {
         continue;
       }
-      var both = ((List<?>) entry.getValue()).stream().map(SimpleYamlReader::asText)
+      var both = ((List<?>) entry.getValue()).stream().map(RawValueUtils::asText)
           .collect(Collectors.toCollection(LinkedHashSet::new));
-      both.retainAll(((List<?>) removed).stream().map(SimpleYamlReader::asText).collect(Collectors.toSet()));
+      both.retainAll(((List<?>) removed).stream().map(RawValueUtils::asText).collect(Collectors.toSet()));
       both.remove(null);
       if (!both.isEmpty()) {
-        addProblem(SettingsProblemKind.ADDED_AND_REMOVED, source, SimpleYamlReader.keyPathOf(path, key),
+        addProblem(SettingsProblemKind.ADDED_AND_REMOVED, source, RawValueUtils.appendKey(path, key),
             String.format("%s both added and removed", both));
       }
     }
   }
 
   /**
-   * Apply one key of a section: a section of its own, or a key written through its method
+   * Apply one key of a section: a section of its own, a key giving nested settings, or a key written through its
+   * method
    *
    * @param key as given in the source
    * @param value of the key
@@ -559,7 +716,7 @@ public final class SettingsYamlLoader {
    */
   private void applyEntry(String key, Object value, Object settings, SettingsKeyIndex index, String path,
       SettingsSource source) {
-    var keyPath = SimpleYamlReader.keyPathOf(path, key);
+    var keyPath = RawValueUtils.appendKey(path, key);
     var sectionGetter = index.findSectionGetter(key);
     if (sectionGetter != null) {
       var section = call(sectionGetter, settings, new Object[0], keyPath, source);
@@ -567,6 +724,11 @@ public final class SettingsYamlLoader {
       if (section != FAILED) {
         applySection(value, section, keyPath, source);
       }
+      return;
+    }
+    var nestedSettingsGetter = index.findNestedSettingsGetter(key);
+    if (nestedSettingsGetter != null && !index.isAtTopLevel(nestedSettingsGetter)) {
+      applyNestedSettingsKey(nestedSettingsGetter, value, settings, keyPath, source);
       return;
     }
     var write = findWrite(index, key, false, keyPath, source);
@@ -600,8 +762,8 @@ public final class SettingsYamlLoader {
       if (entries != FAILED) {
         var list = (List<?>) entries;
         for (int entryIndex = 0; entryIndex < list.size(); entryIndex++) {
-          call(method, settings, new Object[] {list.get(entryIndex)}, SimpleYamlReader.entryPathOf(keyPath, entryIndex),
-              source);
+          call(method, settings, new Object[] {list.get(entryIndex)},
+              RawValueUtils.appendEntryIndex(keyPath, entryIndex), source);
         }
       }
       break;
@@ -609,7 +771,7 @@ public final class SettingsYamlLoader {
       var map = convertMap(value, types[0], types[1], keyPath, source);
       if (map != FAILED) {
         ((Map<?, ?>) map).forEach((key, entryValue) -> call(method, settings, new Object[] {key, entryValue},
-            SimpleYamlReader.keyPathOf(keyPath, String.valueOf(key)), source));
+            RawValueUtils.appendKey(keyPath, String.valueOf(key)), source));
       }
       break;
     default:
@@ -631,7 +793,7 @@ public final class SettingsYamlLoader {
     var converter = schema.findConverter(rawClass);
     if (converter != null) {
       try {
-        return converter.fromPlainValue(value);
+        return converter.fromRawValue(value);
       } catch (IllegalArgumentException e) {
         addProblem(SettingsProblemKind.VALUE_REFUSED, source, keyPath, e.getMessage());
         return FAILED;
@@ -675,15 +837,15 @@ public final class SettingsYamlLoader {
       var overrideValue = convert(value, valueType, keyPath, source);
       return overrideValue == FAILED ? FAILED : UserOverride.of(overrideValue);
     }
-    var fields = SimpleYamlReader.asMap(value);
+    var fields = RawValueUtils.asMap(value);
     var reason = fields.get(UserOverride.REASON_FIELD);
     if (reason != null &&
-        !isKindOf(reason, String.class, SimpleYamlReader.keyPathOf(keyPath, UserOverride.REASON_FIELD), source)) {
+        !isKindOf(reason, String.class, RawValueUtils.appendKey(keyPath, UserOverride.REASON_FIELD), source)) {
       return FAILED;
     }
     var overrideValue = convert(fields.get(UserOverride.VALUE_FIELD), valueType,
-        SimpleYamlReader.keyPathOf(keyPath, UserOverride.VALUE_FIELD), source);
-    return overrideValue == FAILED ? FAILED : UserOverride.of(overrideValue, SimpleYamlReader.asText(reason));
+        RawValueUtils.appendKey(keyPath, UserOverride.VALUE_FIELD), source);
+    return overrideValue == FAILED ? FAILED : UserOverride.of(overrideValue, RawValueUtils.asText(reason));
   }
 
   /**
@@ -702,7 +864,8 @@ public final class SettingsYamlLoader {
     var list = (List<?>) value;
     var entries = new ArrayList<Object>(list.size());
     for (int entryIndex = 0; entryIndex < list.size(); entryIndex++) {
-      entries.add(convert(list.get(entryIndex), entryType, SimpleYamlReader.entryPathOf(keyPath, entryIndex), source));
+      entries.add(convert(list.get(entryIndex), entryType, RawValueUtils.appendEntryIndex(keyPath, entryIndex),
+          source));
     }
     return entries.stream().anyMatch(entry -> entry == FAILED) ? FAILED : entries;
   }
@@ -723,8 +886,8 @@ public final class SettingsYamlLoader {
     }
     var map = new LinkedHashMap<Object, Object>();
     var failed = false;
-    for (var entry : SimpleYamlReader.asMap(value).entrySet()) {
-      var entryPath = SimpleYamlReader.keyPathOf(keyPath, entry.getKey());
+    for (var entry : RawValueUtils.asMap(value).entrySet()) {
+      var entryPath = RawValueUtils.appendKey(keyPath, entry.getKey());
       var key = convertText(entry.getKey(), ReflectionUtils.getRawClass(keyType), entryPath, source);
       var entryValue = convert(entry.getValue(), valueType, entryPath, source);
       failed |= key == FAILED || entryValue == FAILED;
@@ -815,6 +978,9 @@ public final class SettingsYamlLoader {
    */
   public SettingsYamlLoader(SettingsSchema schema, List<SettingsSource> sources) {
     this.schema = schema;
+    this.problems = new Problems<>();
+    this.warnings = new ArrayList<>();
+    this.filesBeingRead = new ArrayDeque<>();
     for (var source : sources) {
       var topLevel = readTopLevel(source);
       if (topLevel != null) {
@@ -835,9 +1001,10 @@ public final class SettingsYamlLoader {
    */
   public <T> T create(Class<T> settingsClass) {
     var index = SettingsKeyIndex.of(settingsClass);
-    var settings = settingsClass.cast(index.createSettings(this::findTopLevelText));
+    var settings = settingsClass.cast(index.createSettings(key -> findTopLevelValue(index, key)));
     var settingsBySectionKey = schema.getSectionSettingsOf(settings);
-    parsedSources.forEach(parsed -> applyTopLevel(parsed.first(), parsed.second(), settings, settingsBySectionKey));
+    parsedSources.forEach(
+        parsed -> applyTopLevel(parsed.first(), parsed.second(), settings, settingsBySectionKey, false));
     problems.throwIfAny("Settings files have");
     return settings;
   }

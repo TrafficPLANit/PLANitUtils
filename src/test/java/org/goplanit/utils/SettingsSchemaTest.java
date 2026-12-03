@@ -1,12 +1,12 @@
 package org.goplanit.utils;
 
+import org.goplanit.utils.SettingsTestFixtures.TestRange;
+import org.goplanit.utils.SettingsTestFixtures.TestRangeConverter;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.settings.SettingsSchema;
-import org.goplanit.utils.settings.SettingsValueConverter;
 import org.goplanit.utils.settings.annotations.SettingsHeader;
 import org.goplanit.utils.settings.annotations.SettingsKeyLevel;
 import org.goplanit.utils.settings.annotations.SettingsSection;
-import org.goplanit.utils.yaml.SimpleYamlReader;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -70,42 +70,6 @@ public class SettingsSchemaTest {
   public static class TestOtherHeaderSettings {
   }
 
-  /** A code, the value a converter of a schema makes */
-  public static final class TestCode {
-
-    /** the code as text */
-    private final String text;
-
-    /** @param text the code as text */
-    public TestCode(String text) {
-      this.text = text;
-    }
-
-    /** @return the code as text */
-    public String getText() {
-      return text;
-    }
-  }
-
-  /** Converter of a code written as text */
-  public static final class TestCodeConverter implements SettingsValueConverter<TestCode> {
-
-    @Override
-    public Class<TestCode> getValueType() {
-      return TestCode.class;
-    }
-
-    @Override
-    public TestCode fromPlainValue(Object plainValue) {
-      return new TestCode(SimpleYamlReader.asText(plainValue));
-    }
-
-    @Override
-    public Object toPlainValue(TestCode code) {
-      return code.getText();
-    }
-  }
-
   /** A section is found from its class or a subclass, and the header from a class the settings extend */
   @Test
   public void sectionFoundFromItsClass() {
@@ -139,7 +103,7 @@ public class SettingsSchemaTest {
     assertThrows(PlanItRunTimeException.class, () -> new SettingsSchema());
     assertThrows(PlanItRunTimeException.class,
         () -> new SettingsSchema(TestNetworkSettings.class, TestNoSectionSettings.class));
-    assertThrows(PlanItRunTimeException.class, () -> new SettingsSchema(TestCode.class));
+    assertThrows(PlanItRunTimeException.class, () -> new SettingsSchema(TestRange.class));
     assertThrows(PlanItRunTimeException.class, () -> new SettingsSchema(TestNoHeaderSettings.class));
     assertThrows(PlanItRunTimeException.class,
         () -> new SettingsSchema(TestNetworkSettings.class, TestOtherHeaderSettings.class));
@@ -152,12 +116,12 @@ public class SettingsSchemaTest {
   /** A converter is found by the type it makes, none for another type; two converters of one type are refused */
   @Test
   public void converterFoundByItsType() {
-    var converter = new TestCodeConverter();
+    var converter = new TestRangeConverter();
     var schema = new SettingsSchema(List.of(converter), TestNetworkSettings.class);
 
-    assertSame(converter, schema.findConverter(TestCode.class));
+    assertSame(converter, schema.findConverter(TestRange.class));
     assertNull(schema.findConverter(String.class));
     assertThrows(PlanItRunTimeException.class,
-        () -> new SettingsSchema(List.of(converter, new TestCodeConverter()), TestNetworkSettings.class));
+        () -> new SettingsSchema(List.of(converter, new TestRangeConverter()), TestNetworkSettings.class));
   }
 }

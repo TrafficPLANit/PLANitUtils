@@ -9,6 +9,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Collectors;
 
 /**
  * The layout of the sources of some settings: the settings classes filling the sections at their top level, which give
@@ -36,7 +37,8 @@ import java.util.Map;
  * it is about. The schema says which classes make up the sources. A section is found from the class of the settings
  * that fill it, so code making settings from sources names no section; for that, no class of a section is a
  * subclass of another's. The sections apply in the order the schema gives them. The converters of types that are
- * neither plain values nor small sections are registered on the schema too ({@link SettingsValueConverter}).
+ * neither one value made from its text nor a small section are registered on the schema too
+ * ({@link SettingsValueConverter}).
  * </p>
  * <p>
  * Settings filling no section have a schema of their one class, which gives the header: every key of their class sits
@@ -55,7 +57,7 @@ public final class SettingsSchema {
   /** class of the settings each section at the top level fills, by its key, in the order given */
   private final Map<String, Class<?>> sectionClasses = new LinkedHashMap<>();
 
-  /** the converter of each type that is neither a plain value nor a small section, by the type */
+  /** the converter of each type that is neither one value made from its text nor a small section, by the type */
   private final Map<Class<?>, SettingsValueConverter<?>> converters = new HashMap<>();
 
   /**
@@ -77,8 +79,8 @@ public final class SettingsSchema {
    * in a file, so it throws at once, before any source is read
    * </p>
    *
-   * @param converters making the values of keys of types that are neither plain values nor small sections, one per
-   *     type
+   * @param converters making the values of keys of types that are neither one value made from its text nor a small
+   *     section, one per type
    * @param settingsClasses of the settings filling the sections at the top level, each marked with
    *     {@link SettingsSection}, all giving the same {@link SettingsHeader}, no class a subclass of another; or the one
    *     class giving the header of settings filling no section
@@ -192,6 +194,71 @@ public final class SettingsSchema {
     PlanItRunTimeException.throwIf(sections.isEmpty(), "%s fill no section of the schema and give none",
         settings.getClass().getName());
     return sections;
+  }
+
+  /**
+   * The schema nested settings named by a key of these sources are read and written with: their own when they give a
+   * schema of another header, as the settings of another converter's reader do, otherwise this one
+   * <p>
+   * Settings naming the settings file of another converter's settings then read that file as the other converter does,
+   * with its header, sections and value converters, so one file serves both
+   * </p>
+   *
+   * @param nestedSettings named by a key of settings of this schema
+   * @return the schema to read and write them with
+   */
+  public SettingsSchema getSchemaOfNestedSettings(Object nestedSettings) {
+    if (nestedSettings instanceof YamlWriteSettingsSupport) {
+      var ownSchema = ((YamlWriteSettingsSupport) nestedSettings).getSettingsSchema();
+      if (ownSchema != null && !header.equals(ownSchema.getHeader())) {
+        return ownSchema;
+      }
+    }
+    return this;
+  }
+
+  /**
+   * The nested settings of settings filling a section of this schema that are read with this schema, given by the keys
+   * giving nested settings, as the nested settings of intermodal settings are
+   * <p>
+   * They share the class giving the header, so they take the same keys at the top level. The settings holding them take
+   * those keys at the top level of their own sources and apply each to every one of them, and are written out as one
+   * file when the nested settings share every value at the top level
+   * </p>
+   *
+   * @param settings to find the nested settings of
+   * @return the nested settings, in the writing order of their keys, empty when the settings fill no section of this
+   *     schema or hold no such nested settings
+   */
+  public List<Object> getNestedSettingsTakingTopLevelKeysOf(Object settings) {
+    if (sectionClasses.isEmpty() || findSectionKeyOf(settings.getClass()) == null) {
+      return List.of();
+    }
+    return SettingsKeyIndex.of(settings.getClass()).getNestedSettingsGettersInWritingOrder().stream()
+        .map(getter -> ReflectionUtils.invoke(getter, settings))
+        .filter(nestedSettings -> nestedSettings != null && getSchemaOfNestedSettings(nestedSettings) == this)
+        .collect(Collectors.toList());
+  }
+
+  /**
+   * The settings the keys at the top level of their sources apply to: the settings themselves when they fill no
+   * section of this schema; the settings of each section their getters give, when they give them; and the nested
+   * settings of {@link #getNestedSettingsTakingTopLevelKeysOf(Object)} when the settings fill a section and hold any,
+   * otherwise the settings themselves
+   *
+   * @param settings made from the sources
+   * @return the settings the keys at the top level apply to, not empty
+   */
+  public List<Object> getSettingsTakingTopLevelKeysOf(Object settings) {
+    var sections = getSectionSettingsOf(settings);
+    if (sections.isEmpty()) {
+      return List.of(settings);
+    }
+    if (findSectionKeyOf(settings.getClass()) == null) {
+      return List.copyOf(sections.values());
+    }
+    var nestedSettings = getNestedSettingsTakingTopLevelKeysOf(settings);
+    return nestedSettings.isEmpty() ? List.of(settings) : nestedSettings;
   }
 
   /**

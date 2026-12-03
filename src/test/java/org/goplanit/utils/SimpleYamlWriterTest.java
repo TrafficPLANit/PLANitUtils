@@ -1,5 +1,6 @@
 package org.goplanit.utils;
 
+import org.goplanit.utils.containers.RawValueUtils;
 import org.goplanit.utils.yaml.SimpleYamlReader;
 import org.goplanit.utils.yaml.SimpleYamlWriter;
 import org.junit.jupiter.api.Test;
@@ -46,12 +47,13 @@ public class SimpleYamlWriterTest {
   /** Text that YAML would read as something else, or that needs quotes, is read back as the same text */
   @Test
   public void testTextReadBackAsWritten() {
-    var texts = List.of("", " lead", "duplicate: carriageway #2", "NO", "true", "~", "it's", "[not a list]", "two\nlines");
+    var texts = List.of("", " lead", "duplicate: carriageway #2", "NO", "true", "~", "it's", "[not a list]",
+        "two\nlines");
     var yaml = new SimpleYamlWriter();
     for (int index = 0; index < texts.size(); index++) {
       yaml.addEntry("text" + index, texts.get(index));
     }
-    var topLevel = SimpleYamlReader.asMap(SimpleYamlReader.read(yaml.toString()));
+    var topLevel = RawValueUtils.asMap(SimpleYamlReader.read(yaml.toString()));
     for (int index = 0; index < texts.size(); index++) {
       assertEquals(texts.get(index), topLevel.get("text" + index));
     }
@@ -68,7 +70,8 @@ public class SimpleYamlWriterTest {
     yaml.addEntry("lanes", lanes);
     yaml.endSection();
     assertEquals(orderedMapOf("name", "Sydney", "network",
-        orderedMapOf("types", List.of("primary", "secondary"), "lanes", lanes)), SimpleYamlReader.read(yaml.toString()));
+        orderedMapOf("types", List.of("primary", "secondary"), "lanes", lanes)),
+        SimpleYamlReader.read(yaml.toString()));
   }
 
   /**
@@ -144,7 +147,8 @@ public class SimpleYamlWriterTest {
         + "    # sourceFile:\n"
         + "  # other:\n"
         + "# last:\n", yaml.toString());
-    assertEquals(Map.of("network", Map.of("highway", Map.of("active", "true"))), SimpleYamlReader.read(yaml.toString()));
+    assertEquals(Map.of("network", Map.of("highway", Map.of("active", "true"))),
+        SimpleYamlReader.read(yaml.toString()));
   }
 
   /** A long comment is wrapped over lines no longer than the comment line width, each at the depth of what follows */
