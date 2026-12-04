@@ -1,5 +1,6 @@
 package org.goplanit.utils.service.routed;
 
+import org.goplanit.utils.csv.CsvUtils;
 import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.goplanit.utils.id.ExternalIdAble;
 import org.goplanit.utils.id.ManagedId;
@@ -97,6 +98,29 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
    * @param nameDescription to use
    */
   public abstract void setNameDescription(String nameDescription);
+
+  /**
+   * Collect the name and name description joined by a comma, as CSV writes them: the name description always in double
+   * quotes, the name only when it holds a comma, a double quote or a line break, a double quote inside either doubled,
+   * and null in place of a missing one, such as {@code 431,"City Martin Place to Glebe Point"},
+   * {@code null,"Melbourne - Echuca/Moama Via Bendigo or Heathcote"} or {@code 301 Standby Bus,null}.
+   * <p>
+   * It is the one label naming a routed service in full, for an output holding a single name per service, such as a
+   * MATSim transit line. The name alone does not tell apart services sharing it, such as the two bus routes 431 of the
+   * Sydney feed, and some services have only a name description, while the two joined read the same whatever the name
+   * description holds and tell those services apart.
+   * </p>
+   *
+   * @return name and name description joined by a comma
+   */
+  public default String getNameAndNameDescription() {
+    final String separator = ",";
+    final String missing = "null";
+    String name = hasName() ? CsvUtils.encloseInDoubleQuotesIfNeeded(getName(), separator) : missing;
+    String nameDescription =
+        hasNameDescription() ? CsvUtils.encloseInDoubleQuotesEscapingDoubleQuotes(getNameDescription()) : missing;
+    return name + separator + nameDescription;
+  }
 
   /**
    * Description of the service, longer (if at all) and contextual not meant for end user in reality
