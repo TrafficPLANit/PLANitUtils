@@ -88,6 +88,18 @@ public class SettingsYamlLoaderNestedSettingsTest extends SettingsTestFixtures {
     assertEquals("shared.xml", holder.getZoning().getFileName());
   }
 
+  /** A file a key giving nested settings names can itself name files at its top level, applied before its own keys */
+  @Test
+  public void testNestedSettingsFileNamingFilesAtItsTopLevel() throws IOException {
+    flatFile("run/shared.yaml", "outputDirectory: shared\nfileName: shared.xml\nremoveDangling: true\n");
+    flatFile("run/network.yaml", "settingsFiles: shared.yaml\nremoveDangling: false\n");
+    var holder = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class,
+        flatFile("run/holder.yaml", "network: network.yaml\n"));
+    assertEquals("shared", holder.getNetwork().getOutputDirectory());
+    assertEquals("shared.xml", holder.getNetwork().getFileName());
+    assertFalse(holder.getNetwork().isRemoveDangling());
+  }
+
   /** A file in a list naming back the file naming the list is one problem, found in that file */
   @Test
   public void testLoopThroughAFileInAListIsAProblem() throws IOException {

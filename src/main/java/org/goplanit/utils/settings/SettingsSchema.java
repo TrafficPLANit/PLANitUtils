@@ -61,6 +61,12 @@ public final class SettingsSchema {
   private final Map<Class<?>, SettingsValueConverter<?>> converters = new HashMap<>();
 
   /**
+   * The key at the top level of a source, beside the header, naming the settings files applied before the source's own
+   * keys, as files stacked before it would be; no settings take a key or section by this name
+   */
+  public static final String SETTINGS_FILES_KEY = "settingsFiles";
+
+  /**
    * Constructor
    *
    * @param settingsClasses of the settings filling the sections at the top level, each marked with
@@ -108,6 +114,8 @@ public final class SettingsSchema {
         PlanItRunTimeException.throwIf(
             this.sectionClasses.containsKey(section.key()), "Section %s is named twice",
             section.key());
+        PlanItRunTimeException.throwIf(SETTINGS_FILES_KEY.equals(section.key()),
+            "Section %s of %s takes the key naming settings files", section.key(), sectionClass.getName());
         this.sectionClasses.put(section.key(), sectionClass);
       }
     }

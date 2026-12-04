@@ -38,6 +38,22 @@ Settings are made from a list of sources, applied in order, so a later file chan
 called stacking. A file with only `network:` and `speedUnits: KM_H` stacked after the one above changes the speed unit
 only.
 
+A file can name the files stacked before it itself, at its top level beside the header, under `settingsFiles`: one
+path or a list of paths. The named files apply first, in the order listed, then the file's own keys, so the file
+changes only what differs. Here, the file above, saved as `city_reader.yaml`, with kilometres per hour:
+
+```yaml
+planitExampleReaderSettings: 1
+settingsFiles: city_reader.yaml
+network:
+  speedUnits: KM_H
+```
+
+A named file starts with the same header and can name files itself. A file naming, directly or through others, a file
+being read is refused. Settings written out hold the values, never `settingsFiles`, and no settings class may declare
+a key or section by that name. Stacking a list of files is still possible, but a file naming its files says in one
+place what is read.
+
 A relative path in a file is read against the folder of that file, so a file and the data it names move together.
 
 ## 2. From the file to the code
@@ -103,9 +119,9 @@ Settings that fill no section, such as a writer with one kind of output, have ev
 `ExampleReaderSettings` for the example network, zoning and demands readers. It is inherited, so it is given once.
 
 When the class giving the header fills no section itself, the keys it declares sit at the top level and apply to every
-section. `inputSource` is declared on `ExampleReaderSettings`, so in the example above it sits at the top level. One file
-naming the network file then serves both the network and the zoning reader, which both read it. Inside `network:`,
-`inputSource` is no key.
+section. `inputSource` is declared on `ExampleReaderSettings`, so in the example above it sits at the top level. One
+file naming the network file then serves both the network and the zoning reader, which both read it. Inside
+`network:`, `inputSource` is no key.
 
 ### Values only a constructor takes
 
@@ -287,6 +303,35 @@ intermodal:
 ```
 
 A file naming, directly or through others, the file that names it is refused.
+
+### A section in a file of its own
+
+A section takes what a key giving nested settings takes: a file, its keys inline, or a list of both. A file a section
+names starts with the header and holds the section's keys at its top level, as they would be given inline, so one file
+can serve every section holding those keys. For example, the example network writer and the example plans writer both
+map modes, in their sections `network` and `plans`, and name one file for it:
+
+```yaml
+# mode_mappings.yaml
+planitExampleWriterSettings: 1
+modeMappings: {BUS: transit, CAR: car, PEDESTRIAN: walk}
+```
+
+```yaml
+# network_writer.yaml
+planitExampleWriterSettings: 1
+network: [mode_mappings.yaml, {writeLinkLengths: true}]
+```
+
+```yaml
+# plans_writer.yaml
+planitExampleWriterSettings: 1
+plans: mode_mappings.yaml
+```
+
+A key in the file that the section does not hold is a problem naming the file and the key. A file a nested key names
+is different: it holds the whole layout of those nested settings, header, top level and section, as they would be on
+their own, because they are the settings of another object.
 
 ### Nested settings of another converter
 

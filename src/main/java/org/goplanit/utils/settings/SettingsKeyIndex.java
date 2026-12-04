@@ -169,9 +169,11 @@ final class SettingsKeyIndex {
    * @param target the map to register it in
    * @param key to register
    * @param method of the key
-   * @throws PlanItRunTimeException when the key is taken already
+   * @throws PlanItRunTimeException when the key is taken already, or is the key a source names settings files by
    */
   private void register(Map<String, Method> target, String key, Method method) {
+    PlanItRunTimeException.throwIf(SettingsSchema.SETTINGS_FILES_KEY.equals(key),
+        "Settings key %s of %s is the key a source names settings files by", key, method);
     var taken = Optional.ofNullable(writes.get(key)).or(() -> Optional.ofNullable(formerWrites.get(key)))
         .or(() -> Optional.ofNullable(sectionGetters.get(key)))
         .or(() -> Optional.ofNullable(nestedSettingsGetters.get(key)));

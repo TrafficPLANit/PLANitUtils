@@ -3,11 +3,13 @@ package org.goplanit.utils;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.geo.PlanitCrsUtils;
 import org.goplanit.utils.geo.PlanitJtsUtils;
+import org.goplanit.utils.settings.SettingsFileContentType;
 import org.goplanit.utils.settings.SettingsSchema;
 import org.goplanit.utils.problem.Problem;
 import org.goplanit.utils.settings.problem.SettingsProblemKind;
 import org.goplanit.utils.settings.SettingsSource;
 import org.goplanit.utils.settings.SettingsYamlLoader;
+import org.goplanit.utils.settings.SettingsYamlWriter;
 import org.goplanit.utils.settings.UserOverride;
 import org.goplanit.utils.test.SettingsYamlAssertionUtils;
 import org.goplanit.utils.unit.DurationWithUnit;
@@ -609,5 +611,179 @@ public class SettingsYamlLoaderTest extends SettingsTestFixtures {
         "periods: {\"06:00\": \"09:59:59\", \"16:00\": \"18:00\"}\n");
     assertEquals(Map.of(LocalTime.of(6, 0), LocalTime.of(9, 59, 59), LocalTime.of(16, 0), LocalTime.of(18, 0)),
         settings.getPeriods());
+  }
+
+  /**
+   * A section naming a file takes the keys at the file's top level, as it takes them given inline, a relative path in
+   * the file resolving against the file's own folder
+   */
+  @Test
+  public void testSectionKeysFromTheFileItNames() throws IOException {
+    file("config/shared/test_keys.yaml", "name: x\nmaximumReachMeters: 50\ninputFile: data/x.pbf\n");
+    var settings = load(file("config/a.yaml", "test: shared/test_keys.yaml\n"));
+    var inline = load(file("config/b.yaml", "test:\n  name: x\n  maximumReachMeters: 50\n"));
+    assertEquals(inline.getName(), settings.getName());
+    assertEquals(inline.getMaximumReachMeters(), settings.getMaximumReachMeters());
+    assertEquals(tempDir.resolve("config/shared/data/x.pbf").normalize(), settings.getInputFile());
+  }
+
+  /** A section nested in a section names a file as a section at the top level does */
+  @Test
+  public void testNestedSectionKeysFromTheFileItNames() throws IOException {
+    file("steps.yaml", "steps: 7\n");
+    assertEquals(7, load(file("a.yaml", "test:\n  nested: steps.yaml\n")).getNested().getSteps());
+  }
+
+  /** A section given a list of a file and inline keys applies them in order, so the inline value wins */
+  @Test
+  public void testSectionFileAndInlineKeysApplyInOrder() throws IOException {
+    file("test_keys.yaml", "name: x\nmaximumReachMeters: 50\n");
+    var settings = load(file("a.yaml", "test: [test_keys.yaml, {name: y}]\n"));
+    assertEquals("y", settings.getName());
+    assertEquals(50, settings.getMaximumReachMeters());
+  }
+
+  /** One file serves every section holding its keys */
+  @Test
+  public void testOneFileForTwoSections() throws IOException {
+    file("names.yaml", "name: shared\n");
+    var holder = new SettingsYamlLoader(TEST_SCHEMA, List.of(file("a.yaml", "test: names.yaml\nother: names.yaml\n")))
+        .create(TestHolderSettings.class);
+    assertEquals("shared", holder.getTest().getName());
+    assertEquals("shared", holder.getOther().getName());
+  }
+
+  /** A key in a file a section names that the section does not hold is a problem naming the file and the key */
+  @Test
+  public void testKeyTheSectionDoesNotHoldInItsFileIsAProblem() throws IOException {
+    var sectionFile = file("test_keys.yaml", "missing: 1\n");
+    var namingFile = file("a.yaml", "test: test_keys.yaml\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+        () -> load(namingFile));
+    assertEquals(sectionFile.getDescription(), problem.getSource());
+    assertEquals("test.missing", problem.getSubject());
+  }
+
+  /** A file a section names that is missing, or headed for other settings, is a problem naming that file */
+  @Test
+  public void testSectionFileMissingOrOfOtherSettingsIsAProblem() throws IOException {
+    assertEquals(1, count(problemsOf(file("a.yaml", "test: none.yaml\n")), SettingsProblemKind.FILE_NOT_READ));
+    var otherHeader = writeFile("other.yaml", "planitOtherSettings: 1\nname: x\n");
+    var namingFile = file("b.yaml", "test: other.yaml\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_HEADER,
+        () -> load(namingFile));
+    assertEquals(otherHeader.getDescription(), problem.getSource());
+  }
+
+  /**
+   * A file a section names that names back a file being read, itself or through another section's file, is one
+   * problem, found in the file naming back, and no settings are made
+   */
+  @Test
+  public void testSectionFilesNamingEachOtherIsAProblem() throws IOException {
+    var namingItself = file("a.yaml", "test: a.yaml\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_REFERENCE_LOOP,
+        () -> load(namingItself));
+    assertEquals(namingItself.getDescription(), problem.getSource());
+
+    var namingBack = file("test_keys.yaml", "nested: b.yaml\n");
+    var first = file("b.yaml", "test: test_keys.yaml\n");
+    problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_REFERENCE_LOOP,
+        () -> load(first));
+    assertEquals(namingBack.getDescription(), problem.getSource());
+  }
+
+  /** An entry of a section's list that is neither a path nor keys is a problem of that entry, and no entry applies */
+  @Test
+  public void testSectionListEntryNeitherPathNorKeysIsAProblem() throws IOException {
+    file("test_keys.yaml", "name: x\n");
+    var namingFile = file("a.yaml", "test: [test_keys.yaml, [x]]\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_TYPE,
+        () -> load(namingFile));
+    assertEquals("test[1]", problem.getSubject());
+  }
+
+  /** The files a file names at its top level apply before its own keys, so its own keys win */
+  @Test
+  public void testOwnKeysWinOverTheFilesNamedAtTheTopLevel() throws IOException {
+    file("run/full.yaml", "test:\n  inputFile: sample\n  name: full\n");
+    var settings = load(
+        file("run/sample_10perc.yaml", "settingsFiles: full.yaml\ntest:\n  inputFile: sample_10perc\n"));
+    assertEquals(tempDir.resolve("run/sample_10perc").normalize(), settings.getInputFile());
+    assertEquals("full", settings.getName());
+  }
+
+  /** A file naming files at its top level gives the settings of those files and then itself, stacked in that order */
+  @Test
+  public void testFilesNamedAtTheTopLevelSameAsStacking() throws IOException {
+    var first = file("a.yaml", "test:\n  name: a\n  excludedIds: [1]\n");
+    var second = file("b.yaml", "test:\n  maximumReachMeters: 50\n  excludedIds: [2]\n");
+    var own = file("own.yaml", "test:\n  name: own\n  excludedIds: [3]\n");
+    var stacked = load(first, second, own);
+    var named = load(file("naming.yaml", "settingsFiles: [a.yaml, b.yaml]\ntest:\n  name: own\n  excludedIds: [3]\n"));
+    assertEquals(stacked.getName(), named.getName());
+    assertEquals(stacked.getMaximumReachMeters(), named.getMaximumReachMeters());
+    assertEquals(stacked.getExcludedIds(), named.getExcludedIds());
+  }
+
+  /**
+   * A value a constructor takes, given in a file named at the top level, makes the settings when the file naming it
+   * gives none, and gives way to the value the file naming it gives, as with the files stacked
+   */
+  @Test
+  public void testConstructorValueFromAFileNamedAtTheTopLevel() throws IOException {
+    file("base.yaml", "country: Australia\n");
+    assertEquals("Australia", load(file("a.yaml", "settingsFiles: base.yaml\ntest:\n  name: x\n")).getCountry());
+    assertEquals("Germany", load(file("b.yaml", "settingsFiles: base.yaml\ncountry: Germany\n")).getCountry());
+  }
+
+  /** Files naming each other at their top level are one problem, found in the file naming back */
+  @Test
+  public void testFilesNamingEachOtherAtTheTopLevelIsAProblem() throws IOException {
+    var namingBack = file("b.yaml", "settingsFiles: a.yaml\n");
+    var first = file("a.yaml", "settingsFiles: b.yaml\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.FILE_REFERENCE_LOOP,
+        () -> load(first));
+    assertEquals(namingBack.getDescription(), problem.getSource());
+  }
+
+  /** A file named at the top level that is headed for other settings is a problem naming that file */
+  @Test
+  public void testFileNamedAtTheTopLevelOfOtherSettingsIsAProblem() throws IOException {
+    var otherHeader = writeFile("other.yaml", "planitOtherSettings: 1\n");
+    var namingFile = file("a.yaml", "settingsFiles: other.yaml\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_HEADER,
+        () -> load(namingFile));
+    assertEquals(otherHeader.getDescription(), problem.getSource());
+  }
+
+  /** A file a section names can itself name files at its top level, applied before its own keys */
+  @Test
+  public void testSectionFileNamingFilesAtItsTopLevel() throws IOException {
+    file("base_keys.yaml", "name: base\nmaximumReachMeters: 50\n");
+    file("test_keys.yaml", "settingsFiles: base_keys.yaml\nname: own\n");
+    var settings = load(file("a.yaml", "test: test_keys.yaml\n"));
+    assertEquals("own", settings.getName());
+    assertEquals(50, settings.getMaximumReachMeters());
+  }
+
+  /** Settings made from a file naming files at its top level are written out with their values, naming no file */
+  @Test
+  public void testFilesNamedAtTheTopLevelAreNotWrittenOut() throws IOException {
+    file("base.yaml", "test:\n  name: base\n");
+    var settings = load(file("a.yaml", "settingsFiles: base.yaml\ntest:\n  maximumReachMeters: 50\n"));
+    var written = new SettingsYamlWriter(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, false,
+        tempDir.resolve("written.yaml")).toString();
+    assertFalse(written.contains("settingsFiles"));
+    assertTrue(written.contains("name: base"));
+  }
+
+  /** A settings class declaring a key by the name a file names files with is refused, being a mistake in the code */
+  @Test
+  public void testKeyNamedAsTheKeyNamingFilesRefused() {
+    assertThrows(PlanItRunTimeException.class, () -> new SettingsYamlLoader(
+        new SettingsSchema(TestSettingsFilesKeySettings.class),
+        List.of(SettingsSource.ofText("planitSettingsFilesKeyTestSettings: 1\n")))
+        .create(TestSettingsFilesKeySettings.class));
   }
 }

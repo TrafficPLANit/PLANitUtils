@@ -37,6 +37,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiConsumer;
+import java.util.function.Consumer;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
@@ -123,7 +125,9 @@ import java.util.stream.Stream;
  * {@link NestedSettingsKey} gives nested settings by a key whose value is a file, keys given inline, or a list of
  * both: the nested settings the getter gives are filled from each in the order listed, as stacked sources are, a
  * relative path read against the folder of the file naming it, as they would be filled from that file on their own,
- * inline keys as their section would be, and nested settings the key does not give keep their settings. Settings
+ * inline keys as their section would be, and nested settings the key does not give keep their settings. A section
+ * takes the same: a file, its keys inline, or a list of both, a file it names holding the section's keys at its top
+ * level after the header, as they would be given inline, so one file can serve every section holding them. Settings
  * filling a section that hold nested settings read with the same schema hand them the keys at their top level
  * ({@link SettingsSchema#getSettingsTakingTopLevelKeysOf(Object)}), so one file can hold every one of their settings.
  * A named file starts with the header of the nested settings: the header of the file naming it, or,
@@ -142,7 +146,10 @@ import java.util.stream.Stream;
  * </p>
  * <p>
  * Sources apply in order, each calling methods as code would, so a later source wins for a replacing key and adds to an
- * adding key ({@link SettingsKeyEffect}). Within a source the keys apply in the order written, so a later key wins as a
+ * adding key ({@link SettingsKeyEffect}). A source can name settings files at its top level, beside the header, under
+ * {@link SettingsSchema#SETTINGS_FILES_KEY}: they apply before its own keys, in the order listed, as files stacked
+ * before it would, each read as a source of its own, so a file can change a few keys of another without the command
+ * line stacking them. Within a source the keys apply in the order written, so a later key wins as a
  * later call does in code, with three fixed points: the values at the top level a constructor takes come first; the
  * forms of one list stay together where the first of them is written, the whole list, then its {@code -} form, then its
  * {@code +} form; and sections come after the keys beside them, those at the top level in the order of the schema and
@@ -331,6 +338,59 @@ public final class SettingsYamlLoader {
   }
 
   /**
+   * Read a source and the settings files it names at its top level ({@link SettingsSchema#SETTINGS_FILES_KEY}),
+   * recording any problem: each named file is read the same way, so it can name files itself, and is placed before the
+   * source naming it, so applying the sources in order applies the named files first and the source's own keys last,
+   * as stacked sources are
+   *
+   * @param source to read
+   * @return the sources read with their own keys, without the header and the files named, in the order they apply,
+   *     empty when the source cannot be read or its header is wrong
+   */
+  private List<Pair<SettingsSource, Map<String, Object>>> readWithNamedFiles(SettingsSource source) {
+    var topLevel = readTopLevel(source);
+    if (topLevel == null) {
+      return List.of();
+    }
+    var ownKeys = new LinkedHashMap<>(topLevel);
+    ownKeys.remove(schema.getHeader().key());
+    var namedFiles = ownKeys.remove(SettingsSchema.SETTINGS_FILES_KEY);
+    var paths = namedFiles == null ? List.of() : convertEntries(
+        namedFiles instanceof List ? namedFiles : List.of(namedFiles), Path.class, SettingsSchema.SETTINGS_FILES_KEY,
+        source);
+    var read = new ArrayList<Pair<SettingsSource, Map<String, Object>>>();
+    filesBeingRead.push(source.getDescription());
+    for (var path : paths == FAILED ? List.of() : (List<?>) paths) {
+      read.addAll(readNamedFile((Path) path, source, SettingsSchema.SETTINGS_FILES_KEY));
+    }
+    filesBeingRead.pop();
+    read.add(Pair.of(source, ownKeys));
+    return read;
+  }
+
+  /**
+   * Read a settings file a source names, as {@link #readWithNamedFiles(SettingsSource)} does, unless it is being read
+   * already, which is a loop, recorded as a problem of the source naming it, so files naming each other do not go on
+   * without end
+   *
+   * @param path of the file named
+   * @param source naming it
+   * @param keyPath of the key naming it
+   * @return the file and the files it names, in the order they apply, empty for a loop
+   */
+  private List<Pair<SettingsSource, Map<String, Object>>> readNamedFile(Path path, SettingsSource source,
+      String keyPath) {
+    var namedFile = SettingsSource.ofFile(path);
+    if (filesBeingRead.contains(namedFile.getDescription())) {
+      addProblem(SettingsProblemKind.FILE_REFERENCE_LOOP, source, keyPath,
+          String.format("Names %s, which itself names this file, directly or through other files",
+              namedFile.getDescription()));
+      return List.of();
+    }
+    return readWithNamedFiles(namedFile);
+  }
+
+  /**
    * Check the first key of a source is the header key, with the version
    *
    * @param topLevel values of the source
@@ -454,15 +514,15 @@ public final class SettingsYamlLoader {
   }
 
   /**
-   * One value given for nested settings, as what fills them: the path of a settings file, read against the folder of
-   * the source naming it, or keys given inline, a map
+   * One value given for nested settings or a section, as what fills them: the path of a settings file, read against the
+   * folder of the source naming it, or keys given inline, a map
    *
    * @param value given
    * @param keyPath of the value, that of the key or of a list entry
    * @param source it is in
    * @return a path, the map, or FAILED with the problem recorded
    */
-  private Object convertNestedSettingsValue(Object value, String keyPath, SettingsSource source) {
+  private Object convertFileOrInlineKeys(Object value, String keyPath, SettingsSource source) {
     if (value instanceof Map) {
       return value;
     }
@@ -475,15 +535,48 @@ public final class SettingsYamlLoader {
   }
 
   /**
-   * Fill nested settings from what a key giving them gives: the settings file it names, keys given inline, or each of
-   * a list of those in the order listed, as stacked sources are, a later entry winning. A list is read as entries, so a
-   * problem names the entry, and nothing is applied when an entry is refused
+   * Apply what a key giving nested settings, or a section, gives: the settings file it names, keys given inline, or
+   * each of a list of those in the order listed, as stacked sources are, a later entry winning. A list is read as
+   * entries, so a problem names the entry, and every entry is checked before any applies, so a mistake in one entry
+   * leaves the settings as they were
    * <p>
-   * Files and inline keys share one key so a file holding nested settings can give all their settings itself and still
-   * name a file where one is shared, or swapped between runs: {@code network: [{highway: {active: true}}, high.yaml]}
-   * applies the network keys given inline, then those of {@code high.yaml} over them. Every entry is checked before any
-   * applies, so a mistake in one entry leaves the nested settings as they were.
+   * Files and inline keys share one key so a file can give all the settings itself and still name a file where one is
+   * shared, or swapped between runs: {@code network: [{highway: {active: true}}, high.yaml]} applies the network keys
+   * given inline, then those of {@code high.yaml} over them.
    * </p>
+   *
+   * @param value of the key: the path of a file, keys with values, or a list of them
+   * @param keyPath of the key
+   * @param source holding the key
+   * @param applyFile applying a file, by its path
+   * @param applyInlineKeys applying keys given inline, with the path of their entry
+   */
+  private void applyFilesOrInlineKeys(Object value, String keyPath, SettingsSource source, Consumer<Path> applyFile,
+      BiConsumer<Map<String, Object>, String> applyInlineKeys) {
+    var givenValues = value instanceof List ? (List<?>) value : List.of(value);
+    var givenPaths = new ArrayList<String>(givenValues.size());
+    var converted = new ArrayList<Object>(givenValues.size());
+    for (int entryIndex = 0; entryIndex < givenValues.size(); entryIndex++) {
+      var entryPath = value instanceof List ? RawValueUtils.appendEntryIndex(keyPath, entryIndex) : keyPath;
+      givenPaths.add(entryPath);
+      converted.add(convertFileOrInlineKeys(givenValues.get(entryIndex), entryPath, source));
+    }
+    if (converted.contains(FAILED)) {
+      return;
+    }
+    for (int entryIndex = 0; entryIndex < converted.size(); entryIndex++) {
+      var entry = converted.get(entryIndex);
+      if (entry instanceof Path) {
+        applyFile.accept((Path) entry);
+      } else {
+        applyInlineKeys.accept(RawValueUtils.asMap(entry), givenPaths.get(entryIndex));
+      }
+    }
+  }
+
+  /**
+   * Fill nested settings from what a key giving them gives
+   * ({@link #applyFilesOrInlineKeys(Object, String, SettingsSource, Consumer, BiConsumer)})
    *
    * @param getter of the nested settings
    * @param value of the key: the path of a file, keys with values, or a list of them
@@ -493,26 +586,9 @@ public final class SettingsYamlLoader {
    */
   private void applyNestedSettingsKey(Method getter, Object value, Object settings, String keyPath,
       SettingsSource source) {
-    var givenValues = value instanceof List ? (List<?>) value : List.of(value);
-    var givenPaths = new ArrayList<String>(givenValues.size());
-    var converted = new ArrayList<Object>(givenValues.size());
-    for (int entryIndex = 0; entryIndex < givenValues.size(); entryIndex++) {
-      var entryPath = value instanceof List ? RawValueUtils.appendEntryIndex(keyPath, entryIndex) : keyPath;
-      givenPaths.add(entryPath);
-      converted.add(convertNestedSettingsValue(givenValues.get(entryIndex), entryPath, source));
-    }
-    if (converted.contains(FAILED)) {
-      return;
-    }
-    for (int entryIndex = 0; entryIndex < converted.size(); entryIndex++) {
-      var entry = converted.get(entryIndex);
-      if (entry instanceof Path) {
-        fillNestedSettingsFromFile(getter, (Path) entry, settings, keyPath, source);
-      } else {
-        fillNestedSettingsFromInlineKeys(getter, RawValueUtils.asMap(entry), settings, givenPaths.get(entryIndex),
-            source);
-      }
-    }
+    applyFilesOrInlineKeys(value, keyPath, source,
+        path -> fillNestedSettingsFromFile(getter, path, settings, keyPath, source),
+        (keys, entryPath) -> fillNestedSettingsFromInlineKeys(getter, keys, settings, entryPath, source));
   }
 
   /**
@@ -583,22 +659,14 @@ public final class SettingsYamlLoader {
    */
   private void fillNestedSettingsFromFile(Method getter, Path path, Object settings, String keyPath,
       SettingsSource source) {
-    var nestedSettingsSource = SettingsSource.ofFile(path);
-    if (filesBeingRead.contains(nestedSettingsSource.getDescription())) {
-      addProblem(SettingsProblemKind.FILE_REFERENCE_LOOP, source, keyPath,
-          String.format("Names %s, which itself names this file, directly or through other files",
-              nestedSettingsSource.getDescription()));
-      return;
-    }
     var nestedSettings = callNestedSettingsGetter(getter, settings, keyPath, source);
     if (nestedSettings == FAILED) {
       return;
     }
     var nestedSchema = schema.getSchemaOfNestedSettings(nestedSettings);
     var nestedLoader = loaderOfSchema(nestedSchema);
-    var nestedSettingsTopLevel = nestedLoader.readTopLevel(nestedSettingsSource);
-    if (nestedSettingsTopLevel != null) {
-      nestedLoader.applyTopLevel(nestedSettingsSource, nestedSettingsTopLevel, nestedSettings,
+    for (var read : nestedLoader.readNamedFile(path, source, keyPath)) {
+      nestedLoader.applyTopLevel(read.first(), read.second(), nestedSettings,
           nestedSchema.getSectionSettingsOf(nestedSettings), true);
     }
   }
@@ -659,7 +727,12 @@ public final class SettingsYamlLoader {
   }
 
   /**
-   * Apply a section to its settings, its keys in the order of {@link #orderOfApplying(Map, SettingsKeyIndex)}
+   * Apply a section to its settings: its keys given inline, the settings file it names, or each of a list of those in
+   * the order listed ({@link #applyFilesOrInlineKeys(Object, String, SettingsSource, Consumer, BiConsumer)})
+   * <p>
+   * A file a section names holds the section's keys at its top level, as they would be given inline, so one file can
+   * serve every section holding those keys, such as the mode mappings of two writers.
+   * </p>
    *
    * @param value of the section
    * @param settings it fills
@@ -667,13 +740,28 @@ public final class SettingsYamlLoader {
    * @param source it is in
    */
   private void applySection(Object value, Object settings, String path, SettingsSource source) {
-    if (!isKindOf(value, Map.class, path, source)) {
-      return;
-    }
+    applyFilesOrInlineKeys(value, path, source,
+        file -> readNamedFile(file, source, path).forEach(
+            read -> applySectionKeys(read.second(), settings, path, read.first())),
+        (keys, entryPath) -> applySectionKeys(keys, settings, entryPath, source));
+  }
+
+  /**
+   * Apply the keys of a section to its settings, in the order of {@link #orderOfApplying(Map, SettingsKeyIndex)}, with
+   * their source among the files being read while they apply, as
+   * {@link #applyTopLevel(SettingsSource, Map, Object, Map, boolean)} does
+   *
+   * @param entries the keys of the section with their values
+   * @param settings it fills
+   * @param path of the section
+   * @param source they are in
+   */
+  private void applySectionKeys(Map<String, Object> entries, Object settings, String path, SettingsSource source) {
     var index = SettingsKeyIndex.of(settings.getClass());
-    var entries = RawValueUtils.asMap(value);
     checkAddedAndRemoved(entries, path, source);
+    filesBeingRead.push(source.getDescription());
     orderOfApplying(entries, index).forEach(key -> applyEntry(key, entries.get(key), settings, index, path, source));
+    filesBeingRead.pop();
   }
 
   /**
@@ -982,10 +1070,7 @@ public final class SettingsYamlLoader {
     this.warnings = new ArrayList<>();
     this.filesBeingRead = new ArrayDeque<>();
     for (var source : sources) {
-      var topLevel = readTopLevel(source);
-      if (topLevel != null) {
-        parsedSources.add(Pair.of(source, topLevel));
-      }
+      parsedSources.addAll(readWithNamedFiles(source));
     }
   }
 

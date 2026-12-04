@@ -496,6 +496,27 @@ public abstract class SettingsTestFixtures {
     }
   }
 
+  /** Settings declaring a key by the name a file names other settings files with, which is refused */
+  @SettingsHeader(key = "planitSettingsFilesKeyTestSettings", version = 1)
+  @SettingsSection(key = "files", level = SettingsKeyLevel.STANDARD, description = "Settings declaring a refused key")
+  public static final class TestSettingsFilesKeySettings {
+
+    /** files, as a key of the settings */
+    private List<String> files = new ArrayList<>();
+
+    /** @return the files */
+    @SettingsRead(key = "settingsFiles")
+    public List<String> getFiles() {
+      return files;
+    }
+
+    /** @param files the files */
+    @SettingsWrite(key = "settingsFiles", level = SettingsKeyLevel.STANDARD, description = "Files")
+    public void setFiles(List<String> files) {
+      this.files = files;
+    }
+  }
+
   /** Settings with a constructor taking a top level value no text converts to, which is refused */
   public static final class TestUnconvertibleTopLevelValue {
 
