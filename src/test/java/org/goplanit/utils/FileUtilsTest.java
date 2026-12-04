@@ -44,4 +44,12 @@ public class FileUtilsTest {
     assertEquals(file, FileUtils.writeStringCreatingParentDirectories(file, "name: Sydney\n"));
     assertEquals("name: Sydney\n", Files.readString(file));
   }
+
+  /** A file read as text is closed afterwards, so it can be deleted, also on Windows */
+  @Test
+  public void testFileReadAsTextIsClosed() throws IOException {
+    var file = FileUtils.writeStringCreatingParentDirectories(tempDir.resolve("network.xml"), "<network/>");
+    assertEquals("<network/>", FileUtils.parseUtf8FileContentAsString(file.toString()));
+    Files.delete(file);
+  }
 }

@@ -212,7 +212,7 @@ public class FileUtils {
   }
 
   /**
-   * Given a location, construct input source
+   * Given a location, construct input source, its reader open on the file until the caller closes it
    *
    * @param filePath to use
    * @param charSetEncoding to apply
@@ -232,7 +232,7 @@ public class FileUtils {
   }
 
   /**
-   * Construct a string based on the file contents
+   * Construct a string based on the file contents, closing the file once read
    *
    * @param filePath to use
    * @param charSetEncoding to apply
@@ -244,12 +244,12 @@ public class FileUtils {
     InputSource is = getFileContentAsInputSource(filePath, charSetEncoding);
 
     // convert to string
-    Reader r= is.getCharacterStream();
     StringBuilder stringBuilder = new StringBuilder();
-    int c;
-    while((c = r.read()) > -1)
-      stringBuilder.appendCodePoint(c);
-
+    try (Reader r = is.getCharacterStream()) {
+      int c;
+      while ((c = r.read()) > -1)
+        stringBuilder.appendCodePoint(c);
+    }
     return stringBuilder.toString();
   }
 
