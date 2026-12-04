@@ -27,6 +27,8 @@ public class LocaleUtils {
         CountryNames.SAINT_KITS_NEVIS, "KN", CountryNames.SAINT_LUCIA, "LC",
         CountryNames.SAINT_VINCENT_GRENADINES, "VC", CountryNames.TRINIDAD_TOBAGO, "TT",
         CountryNames.TURKS_CAICOS_ISLANDS, "TC"));
+    /* a country an older Java names otherwise, such as Eswatini, Swaziland in Java 11 */
+    countries2ISO.put(CountryNames.ESWATINI, "SZ");
   }
   
   /**Collect ISO2 code based on full name
