@@ -6,25 +6,27 @@ written, and which checks keep the two in step. To use a converter's settings fi
 of that converter's README.
 
 The code lives in `org.goplanit.utils.settings` and its `annotations` package. Each class's javadoc gives its full
-contract. This readme shows how the parts fit together, with examples from the converters.
+contract. This readme shows how the parts fit together. Its examples use an example converter reading a network,
+zoning and demands from text files, with classes such as `ExampleNetworkReaderSettings`. These classes are made up for
+this readme; the settings of every converter follow the same pattern.
 
 ## 1. A settings file
 
-A settings file is a YAML file holding the settings of one converter's reader or writer. For example, the TNTP network
-reader's settings for the Chicago Sketch network:
+A settings file is a YAML file holding the settings of one converter's reader or writer. For example, the example
+network reader's settings for a city's network:
 
 ```yaml
-planitTntpReaderSettings: 1
-inputSource: ../../ChicagoSketch/ChicagoSketch_net.tntp
+planitExampleReaderSettings: 1
+inputSource: ../../city/city_network.txt
 network:
-  nodeCoordinateFile: ../../ChicagoSketch/ChicagoSketch_node.tntp
+  nodeCoordinateFile: ../../city/city_nodes.txt
   sourceCrs: EPSG:26971
   speedUnits: MILES_H
 ```
 
 The words used in the rest of this readme:
 
-- **Header**: the first line, `planitTntpReaderSettings: 1`. It names the kind of settings and the version of their
+- **Header**: the first line, `planitExampleReaderSettings: 1`. It names the kind of settings and the version of their
   keys. A file with another header is refused before any key is read.
 - **Key**: one setting with its value, such as `speedUnits: MILES_H`. A key's name is the Java name of the setting.
 - **Top level**: the keys directly under the header, not indented, such as `inputSource`.
@@ -56,7 +58,7 @@ writer writes them out through the annotated getters.
 
 ### Keys
 
-A key needs a write method and a read method with the same key name. From the TNTP network reader:
+A key needs a write method and a read method with the same key name. From the example network reader:
 
 ```java
 @SettingsWrite(key = "speedUnits", level = SettingsKeyLevel.STANDARD,
@@ -87,7 +89,7 @@ A settings class filling a top-level section carries `@SettingsSection` on the c
 ```java
 @SettingsSection(key = "network", level = SettingsKeyLevel.STANDARD,
     description = "The settings of reading the network")
-public class TntpNetworkReaderSettings extends TntpNetworkReaderYamlKeyedSettings
+public class ExampleNetworkReaderSettings extends ExampleNetworkReaderYamlKeyedSettings
 ```
 
 Settings held inside other settings become a section inside a section by putting `@SettingsSection` on their getter.
@@ -98,10 +100,10 @@ Settings that fill no section, such as a writer with one kind of output, have ev
 ### The header and top-level keys
 
 `@SettingsHeader` goes on the class every settings of one converter and direction extend, such as
-`TntpReaderSettings` for the TNTP network, zoning and demands readers. It is inherited, so it is given once.
+`ExampleReaderSettings` for the example network, zoning and demands readers. It is inherited, so it is given once.
 
 When the class giving the header fills no section itself, the keys it declares sit at the top level and apply to every
-section. `inputSource` is declared on `TntpReaderSettings`, so in the example above it sits at the top level. One file
+section. `inputSource` is declared on `ExampleReaderSettings`, so in the example above it sits at the top level. One file
 naming the network file then serves both the network and the zoning reader, which both read it. Inside `network:`,
 `inputSource` is no key.
 
@@ -133,9 +135,9 @@ takes that type.
 
 ### Overrides with a reason
 
-A key correcting the input data can take a `UserOverride`, such as the kind of a traffic signal by OSM node id, in the
-OSM network reader's `intersections` section. The file then gives either the value alone or the value with its
-reason, which is kept and logged:
+A key correcting the input data can take a `UserOverride`, such as the kind of a traffic signal by node id, in a
+network reader's `intersections` section. The file then gives either the value alone or the value with its reason,
+which is kept and logged:
 
 ```yaml
 trafficSignalKindOverrides:
@@ -172,9 +174,9 @@ Every public method that changes settings carries exactly one of four annotation
 each converter's tests, so a new setting cannot be left out of the files unnoticed.
 
 - `@SettingsWrite`: the method is a key (section 2).
-- `@CoveredBySettingsKey("key")`: the method writes the same state as a key in another form. For example, TNTP's
-  `setCapacityPeriod(Number, TimeUnit)` is covered by the key `capacityPeriod`, which takes a `DurationWithUnit`. A
-  file offers each change one way only.
+- `@CoveredBySettingsKey("key")`: the method writes the same state as a key in another form. For example, the example
+  network reader's `setCapacityPeriod(Number, TimeUnit)` is covered by the key `capacityPeriod`, which takes a
+  `DurationWithUnit`. A file offers each change one way only.
 - `@DelegatedToSyncedInternalSettingsKeys("key")`: the method sets the same key on all the nested settings, such as
   one output folder for every writer an intermodal writer holds. The file gives that key at its top level instead.
 - `@NoSettingsKey(reason = "...")`: the method stays out of the files on purpose, such as `reset()` or a method taking
@@ -195,9 +197,9 @@ A `SettingsSchema` lists the settings classes filling the top-level sections of 
 converter and direction. It also registers the value converters. Each converter keeps its schema in a holder class:
 
 ```java
-public final class TntpReaderSettingsSchema {
+public final class ExampleReaderSettingsSchema {
   public static final SettingsSchema SCHEMA = new SettingsSchema(List.of(new DurationWithUnitSettingsConverter()),
-      TntpNetworkReaderSettings.class, TntpZoningReaderSettings.class, TntpDemandsReaderSettings.class);
+      ExampleNetworkReaderSettings.class, ExampleZoningReaderSettings.class, ExampleDemandsReaderSettings.class);
 }
 ```
 
@@ -210,12 +212,13 @@ extend another.
 Every settings class filling a section has a public static `createFromYaml`:
 
 ```java
-public static TntpNetworkReaderSettings createFromYaml(List<SettingsSource> sources) {
-  return new SettingsYamlLoader(TntpReaderSettingsSchema.SCHEMA, sources).create(TntpNetworkReaderSettings.class);
+public static ExampleNetworkReaderSettings createFromYaml(List<SettingsSource> sources) {
+  return new SettingsYamlLoader(ExampleReaderSettingsSchema.SCHEMA, sources)
+      .create(ExampleNetworkReaderSettings.class);
 }
 ```
 
-so code writes `TntpNetworkReaderSettings.createFromYaml(List.of(SettingsSource.ofFile(file)))`. Java cannot demand a
+so code writes `ExampleNetworkReaderSettings.createFromYaml(List.of(SettingsSource.ofFile(file)))`. Java cannot demand a
 static method through an interface, so `SettingsCoverage#findSettingsClassesWithoutCreateFromYaml` reports a class
 without one. Settings made in code keep their public constructors and setters, and code changing settings made from
 files afterwards wins.
@@ -238,13 +241,13 @@ false, and no Java object is ever made from a file.
 
 An intermodal reader or writer holds the settings of several readers or writers, such as a network and a zoning
 writer. Its class fills the section `intermodal`, and each getter of nested settings carries `@NestedSettingsKey`.
-From the PLANit intermodal writer:
+From the example intermodal writer:
 
 ```java
 @NestedSettingsKey(key = "zoning", level = SettingsKeyLevel.STANDARD,
     description = "The settings of the zoning writer: a settings file relative to this file, "
         + "its keys, or a list of both")
-public PlanitZoningWriterSettings getZoningSettings()
+public ExampleZoningWriterSettings getZoningSettings()
 ```
 
 The key takes:
@@ -258,35 +261,29 @@ The intermodal file's top level gives the keys the nested settings share, such a
 every one of them. A value a constructor takes, such as a country, sits at the intermodal file's top level too. A named
 file may give it again only with the same value.
 
-For example, an OSM intermodal reader's file. Its network takes inline keys and then a file of corrections to the OSM
-data, and its public transport stops are switched off:
+For example, the example intermodal reader's file. Its network takes inline keys and then a file of corrections to
+the data, and its zoning comes from a file of its own:
 
 ```yaml
-planitOsmConverterSettings: 1
+planitExampleReaderSettings: 1
 country: Australia
-inputSource: nsw_act.osm.pbf
+inputSource: city_network.txt
 intermodal:
   network:
-    - highway:
-        modes-: [bus]
-        types-: [cycleway, footway, pedestrian, track]
-      railway:
-        active: false
-    - osm_corrections.yaml
-  publicTransport:
-    active: false
+    - nodeCoordinateFile: city_nodes.txt
+      modes-: [bus]
+      types-: [cycleway, footway]
+    - network_corrections.yaml
+  zoning: zoning_reader.yaml
 ```
 
-Another file stacked after it changes only what differs, here adding the buses and the public transport stops back:
+Another file stacked after it changes only what differs, here adding the buses back:
 
 ```yaml
-planitOsmConverterSettings: 1
+planitExampleReaderSettings: 1
 intermodal:
   network:
-    highway:
-      modes+: [bus]
-  publicTransport:
-    active: true
+    modes+: [bus]
 ```
 
 A file naming, directly or through others, the file that names it is refused.
@@ -295,24 +292,25 @@ A file naming, directly or through others, the file that names it is refused.
 
 Nested settings can belong to another converter, with a header of their own. Their settings class then gives its own
 schema (`YamlWriteSettingsSupport#getSettingsSchema()`), and the named file is read with that schema. For example, the
-ActivitySim reader's settings name the PLANit network and zoning reader files its demands are read onto:
+example demands reader's settings name the network and zoning reader files of another converter, whose network and
+zoning the demands are read onto:
 
 ```yaml
-planitActivitySimReaderSettings: 1
-inputSource: sydney_sample
+planitExampleReaderSettings: 1
+inputSource: city_demands.txt
 demands:
-  network: planit_reader_travel_zones.yaml
-  zoning: planit_reader_travel_zones.yaml
+  network: other_reader_travel_zones.yaml
+  zoning: other_reader_travel_zones.yaml
 ```
 
-where `planit_reader_travel_zones.yaml` is an ordinary PLANit reader file:
+where `other_reader_travel_zones.yaml` is an ordinary reader file of that other converter:
 
 ```yaml
-planitIoReaderSettings: 1
+planitOtherReaderSettings: 1
 inputSource: travel_zones
 ```
 
-So the same file also serves the PLANit reader on its own.
+So the same file also serves the other converter's reader on its own.
 
 ## 7. Writing settings out
 
@@ -331,13 +329,13 @@ settings.writeToYamlFile(Path.of("defaults.yaml"), SettingsFileContentType.ALL_K
   `# Default: ...` in its description.
 
 New settings written with `ALL_KEYS`, descriptions and defaults give every key with its default and description, which
-is the best starting point for a new file. For example, the start of the TNTP network reader's file:
+is the best starting point for a new file. For example, the start of the example network reader's file:
 
 ```yaml
 # The kind of these settings and the version of their keys
-planitTntpReaderSettings: 1
+planitExampleReaderSettings: 1
 # --- standard ---
-# The TNTP file to read, such as ChicagoSketch_net.tntp, as a path relative to this settings file or a URL
+# The network file to read, such as city_network.txt, as a path relative to this settings file or a URL
 # inputSource:
 network:
   # The settings of reading the network
@@ -361,8 +359,8 @@ keys on a class of their own, its YAML keyed class, which it extends. One class 
 about the settings:
 
 ```java
-public abstract class TntpNetworkReaderYamlKeyedSettings extends TntpReaderSettings   // the keys only
-public class TntpNetworkReaderSettings extends TntpNetworkReaderYamlKeyedSettings      // plus methods for code
+public abstract class ExampleNetworkReaderYamlKeyedSettings extends ExampleReaderSettings   // the keys only
+public class ExampleNetworkReaderSettings extends ExampleNetworkReaderYamlKeyedSettings      // plus methods for code
 ```
 
 Four static checks in `SettingsCoverage` keep the split as keys are added, given each settings class with its YAML
@@ -379,21 +377,22 @@ A settings class with few methods for code needs no split.
 
 ## 9. The tests every converter has
 
-**A coverage test** runs the checks of `SettingsCoverage` on the converter's settings classes. TNTP's:
+**A coverage test** runs the checks of `SettingsCoverage` on the converter's settings classes. The example
+converter's:
 
 ```java
 private static final SettingsCoverage COVERAGE = SettingsCoverage.of(
-    TntpNetworkReaderSettings.class, TntpZoningReaderSettings.class, TntpDemandsReaderSettings.class);
+    ExampleNetworkReaderSettings.class, ExampleZoningReaderSettings.class, ExampleDemandsReaderSettings.class);
 
 assertEquals(List.of(), COVERAGE.findUnmarkedMethodsChangingSettings());
 assertEquals(List.of(), COVERAGE.findUnmarkedGettersOfNestedSettings());
 assertEquals(List.of(), COVERAGE.findKeysWithoutRead());
 assertEquals(List.of(), COVERAGE.findUnknownCoveringKeys());
-assertEquals(List.of(), COVERAGE.findSettingsClassesWithoutCreateFromYaml(TntpReaderSettingsSchema.SCHEMA));
+assertEquals(List.of(), COVERAGE.findSettingsClassesWithoutCreateFromYaml(ExampleReaderSettingsSchema.SCHEMA));
 
 private static final Map<Class<?>, Class<?>> YAML_KEYED_CLASS_BY_SETTINGS_CLASS = Map.of(
-    TntpNetworkReaderSettings.class, TntpNetworkReaderYamlKeyedSettings.class,
-    TntpDemandsReaderSettings.class, TntpDemandsReaderYamlKeyedSettings.class);
+    ExampleNetworkReaderSettings.class, ExampleNetworkReaderYamlKeyedSettings.class,
+    ExampleDemandsReaderSettings.class, ExampleDemandsReaderYamlKeyedSettings.class);
 
 assertEquals(List.of(), SettingsCoverage.findYamlKeyedSplitProblems(YAML_KEYED_CLASS_BY_SETTINGS_CLASS));
 ```
@@ -441,7 +440,7 @@ is on purpose: the kept files show every change to a converter's files in the di
 5. With an intermodal reader or writer: its class fills `intermodal`, with `@NestedSettingsKey` on each getter of
    nested settings.
 6. Add the coverage test, the settings files test and the kept files.
-7. Add a "Settings files" section to the converter's README, and the converter to PLANitPy2J if it is used from Python.
+7. Add a "Settings files" section to the converter's README.
 
 ## Where to read more
 
