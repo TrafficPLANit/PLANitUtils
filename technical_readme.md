@@ -308,8 +308,12 @@ A file naming, directly or through others, the file that names it is refused.
 
 A section takes what a key giving nested settings takes: a file, its keys inline, or a list of both. A file a section
 names starts with the header and holds the section's keys at its top level, as they would be given inline, so one file
-can serve every section holding those keys. For example, the example network writer and the example plans writer both
-map modes, in their sections `network` and `plans`, and name one file for it:
+can serve every section holding those keys. Such a file is part of a settings file, not one on its own: given by itself
+as the settings of a reader or writer it is refused, because its keys are not keys of the top level. It is read only
+through a section naming it. Its header is there so a file of other settings, or of another version, is refused.
+
+For example, the example network writer and the example plans writer both map modes, in their sections `network` and
+`plans`, and name one file for it:
 
 ```yaml
 # mode_mappings.yaml

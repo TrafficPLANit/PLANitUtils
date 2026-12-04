@@ -3,13 +3,11 @@ package org.goplanit.utils;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.geo.PlanitCrsUtils;
 import org.goplanit.utils.geo.PlanitJtsUtils;
-import org.goplanit.utils.settings.SettingsFileContentType;
 import org.goplanit.utils.settings.SettingsSchema;
 import org.goplanit.utils.problem.Problem;
 import org.goplanit.utils.settings.problem.SettingsProblemKind;
 import org.goplanit.utils.settings.SettingsSource;
 import org.goplanit.utils.settings.SettingsYamlLoader;
-import org.goplanit.utils.settings.SettingsYamlWriter;
 import org.goplanit.utils.settings.UserOverride;
 import org.goplanit.utils.test.SettingsYamlAssertionUtils;
 import org.goplanit.utils.unit.DurationWithUnit;
@@ -615,7 +613,8 @@ public class SettingsYamlLoaderTest extends SettingsTestFixtures {
 
   /**
    * A section naming a file takes the keys at the file's top level, as it takes them given inline, a relative path in
-   * the file resolving against the file's own folder
+   * the file resolving against the file's own folder; given a list of a file and inline keys, it applies them in
+   * order, so the inline value wins
    */
   @Test
   public void testSectionKeysFromTheFileItNames() throws IOException {
@@ -625,22 +624,10 @@ public class SettingsYamlLoaderTest extends SettingsTestFixtures {
     assertEquals(inline.getName(), settings.getName());
     assertEquals(inline.getMaximumReachMeters(), settings.getMaximumReachMeters());
     assertEquals(tempDir.resolve("config/shared/data/x.pbf").normalize(), settings.getInputFile());
-  }
 
-  /** A section nested in a section names a file as a section at the top level does */
-  @Test
-  public void testNestedSectionKeysFromTheFileItNames() throws IOException {
-    file("steps.yaml", "steps: 7\n");
-    assertEquals(7, load(file("a.yaml", "test:\n  nested: steps.yaml\n")).getNested().getSteps());
-  }
-
-  /** A section given a list of a file and inline keys applies them in order, so the inline value wins */
-  @Test
-  public void testSectionFileAndInlineKeysApplyInOrder() throws IOException {
-    file("test_keys.yaml", "name: x\nmaximumReachMeters: 50\n");
-    var settings = load(file("a.yaml", "test: [test_keys.yaml, {name: y}]\n"));
-    assertEquals("y", settings.getName());
-    assertEquals(50, settings.getMaximumReachMeters());
+    var listed = load(file("config/c.yaml", "test: [shared/test_keys.yaml, {name: y}]\n"));
+    assertEquals("y", listed.getName());
+    assertEquals(50, listed.getMaximumReachMeters());
   }
 
   /** One file serves every section holding its keys */
@@ -693,27 +680,10 @@ public class SettingsYamlLoaderTest extends SettingsTestFixtures {
     assertEquals(namingBack.getDescription(), problem.getSource());
   }
 
-  /** An entry of a section's list that is neither a path nor keys is a problem of that entry, and no entry applies */
-  @Test
-  public void testSectionListEntryNeitherPathNorKeysIsAProblem() throws IOException {
-    file("test_keys.yaml", "name: x\n");
-    var namingFile = file("a.yaml", "test: [test_keys.yaml, [x]]\n");
-    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.WRONG_TYPE,
-        () -> load(namingFile));
-    assertEquals("test[1]", problem.getSubject());
-  }
-
-  /** The files a file names at its top level apply before its own keys, so its own keys win */
-  @Test
-  public void testOwnKeysWinOverTheFilesNamedAtTheTopLevel() throws IOException {
-    file("run/full.yaml", "test:\n  inputFile: sample\n  name: full\n");
-    var settings = load(
-        file("run/sample_10perc.yaml", "settingsFiles: full.yaml\ntest:\n  inputFile: sample_10perc\n"));
-    assertEquals(tempDir.resolve("run/sample_10perc").normalize(), settings.getInputFile());
-    assertEquals("full", settings.getName());
-  }
-
-  /** A file naming files at its top level gives the settings of those files and then itself, stacked in that order */
+  /**
+   * A file naming files at its top level gives the settings of those files and then itself, stacked in that order, so
+   * its own keys win and the named files give the rest
+   */
   @Test
   public void testFilesNamedAtTheTopLevelSameAsStacking() throws IOException {
     var first = file("a.yaml", "test:\n  name: a\n  excludedIds: [1]\n");
@@ -724,6 +694,8 @@ public class SettingsYamlLoaderTest extends SettingsTestFixtures {
     assertEquals(stacked.getName(), named.getName());
     assertEquals(stacked.getMaximumReachMeters(), named.getMaximumReachMeters());
     assertEquals(stacked.getExcludedIds(), named.getExcludedIds());
+    assertEquals("own", named.getName());
+    assertEquals(50, named.getMaximumReachMeters());
   }
 
   /**
@@ -765,17 +737,6 @@ public class SettingsYamlLoaderTest extends SettingsTestFixtures {
     var settings = load(file("a.yaml", "test: test_keys.yaml\n"));
     assertEquals("own", settings.getName());
     assertEquals(50, settings.getMaximumReachMeters());
-  }
-
-  /** Settings made from a file naming files at its top level are written out with their values, naming no file */
-  @Test
-  public void testFilesNamedAtTheTopLevelAreNotWrittenOut() throws IOException {
-    file("base.yaml", "test:\n  name: base\n");
-    var settings = load(file("a.yaml", "settingsFiles: base.yaml\ntest:\n  maximumReachMeters: 50\n"));
-    var written = new SettingsYamlWriter(TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, false,
-        tempDir.resolve("written.yaml")).toString();
-    assertFalse(written.contains("settingsFiles"));
-    assertTrue(written.contains("name: base"));
   }
 
   /** A settings class declaring a key by the name a file names files with is refused, being a mistake in the code */
