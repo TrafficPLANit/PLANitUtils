@@ -1,6 +1,7 @@
 package org.goplanit.utils;
 
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
+import org.goplanit.utils.geo.PlanitCrsUtils;
 import org.goplanit.utils.geo.PlanitJtsCrsUtils;
 import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.junit.jupiter.api.Test;
@@ -78,6 +79,19 @@ public class PlanitJtsCrsUtilsTest {
   @Test
   public void distanceBetweenLocationsFollowsEllipsoidInGeographicCrs() {
     assertEquals(110_913.399, geographic.getDistanceInMetres(c(151, -33), c(151, -34)), GEODETIC_TOLERANCE);
+  }
+
+  /**
+   * In the system of the code EPSG:4326 the first ordinate is the longitude: near Sydney, where a longitude read as a
+   * latitude would be out of range, the distance is computed; near Leuven it is the distance along the parallel, about
+   * 704 metres, not the 1,106 metres along a meridian that reading the longitude as a latitude would give
+   */
+  @Test
+  public void distanceInSystemOfEpsg4326TakesLongitudeFirst() {
+    var epsg4326 = new PlanitJtsCrsUtils(PlanitCrsUtils.createCoordinateReferenceSystem(PlanitCrsUtils.EPSG_4326));
+
+    assertEquals(35.3, epsg4326.getDistanceInMetres(c(150.5128, -34.9001), c(150.5125, -34.9003)), 0.5);
+    assertEquals(703.7, epsg4326.getDistanceInMetres(c(4.70, 50.88), c(4.71, 50.88)), 1);
   }
 
   /** A distance is within a maximum only when strictly smaller than it */

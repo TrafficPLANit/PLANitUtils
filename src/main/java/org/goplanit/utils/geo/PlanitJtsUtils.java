@@ -11,7 +11,6 @@ import org.geotools.api.referencing.operation.CoordinateOperationFactory;
 import org.geotools.api.referencing.operation.MathTransform;
 import org.geotools.geometry.jts.JTS;
 import org.geotools.geometry.jts.JTSFactoryFinder;
-import org.geotools.referencing.CRS;
 import org.geotools.referencing.ReferencingFactoryFinder;
 import org.geotools.util.factory.Hints;
 import org.goplanit.utils.exceptions.PlanItException;
@@ -32,8 +31,15 @@ import org.locationtech.jts.operation.linemerge.LineMerger;
 //import org.geotools.api.referencing.crs.CoordinateReferenceSystem;
 
 /**
- * General geographic related utils utilising the JTS API. 
- * 
+ * General geographic related utils utilising the JTS API.
+ * <p>
+ * PLANit holds every geometry, such as a node's position or a link's line string, as a JTS geometry, which carries no
+ * coordinate reference system: its coordinates are easting or longitude first in the system its network or zoning
+ * holds. These utils make such geometries, measure and change them in the plane, and transform them from one system to
+ * another, for example a network read from OpenStreetMap in WGS84 to the projected system of its country, in metres.
+ * Measures on the earth, which need the system, are in {@link PlanitJtsCrsUtils}.
+ * </p>
+ *
  * @author markr
  *
  */
@@ -48,9 +54,11 @@ public class PlanitJtsUtils {
   protected static final GeometryFactory jtsGeometryFactory = JTSFactoryFinder.getGeometryFactory();
    
   /**
-   * Convenience method that wraps the geotools findMathTransform by catching exceptions
-   * as well as allowing for lenient transformer and axis inversion if needed
-   * 
+   * Convenience method that wraps the geotools findMathTransform by catching exceptions as well as allowing for a
+   * lenient transformer. The systems are taken as they are, easting or longitude first as every system made from a code
+   * by {@link PlanitCrsUtils#createCoordinateReferenceSystem(String)} is, so a transform between two of them keeps the
+   * easting or longitude first
+   *
    * @param sourceCRS      the source
    * @param destinationCRS the destination
    * @return transformer
@@ -64,23 +72,9 @@ public class PlanitJtsUtils {
     PlanitCrsUtils.silenceHsqlLogging();
 
     try {
-      // axis order may differ between source and destination, account for that
-      CRS.AxisOrder sourceOrder = CRS.getAxisOrder(sourceCRS);
-      CRS.AxisOrder destOrder = CRS.getAxisOrder(destinationCRS);
-
-      // If the source and destination do not share the same structural format,
-      // we must force an axis layout alignment to prevent cross-contamination.
-      boolean structuresDoNotMatch = (sourceOrder != destOrder);
-
-      // Maintain your lenient datum shifts
-      Map<Hints.Key, Object> hintsMap = new HashMap<>();
-      hintsMap.put(Hints.FORCE_LONGITUDE_FIRST_AXIS_ORDER, structuresDoNotMatch);
-      hintsMap.put(Hints.LENIENT_DATUM_SHIFT, Boolean.TRUE);
-      Hints theHints = new Hints(hintsMap);
-
-      CoordinateOperationFactory factory = ReferencingFactoryFinder.getCoordinateOperationFactory(theHints);
-
       /* allows for some lenience in transformation due to different datums */
+      CoordinateOperationFactory factory =
+          ReferencingFactoryFinder.getCoordinateOperationFactory(new Hints(Hints.LENIENT_DATUM_SHIFT, Boolean.TRUE));
       return factory.createOperation(sourceCRS, destinationCRS).getMathTransform();
     } catch (Exception e) {
       throw new PlanItRunTimeException(

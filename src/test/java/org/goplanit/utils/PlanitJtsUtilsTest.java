@@ -3,6 +3,7 @@ package org.goplanit.utils;
 import org.geotools.geometry.Position2D;
 import org.goplanit.utils.exceptions.PlanItException;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
+import org.goplanit.utils.geo.PlanitCrsUtils;
 import org.goplanit.utils.geo.PlanitJtsCrsUtils;
 import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.junit.jupiter.api.Test;
@@ -69,6 +70,34 @@ public class PlanitJtsUtilsTest {
     assertEquals(earthRadius * Math.toRadians(151.2), projected.getCoordinate().x, 0.01);
     assertEquals(earthRadius * Math.log(Math.tan(Math.PI / 4 + Math.toRadians(-33.87) / 2)),
         projected.getCoordinate().y, 0.01);
+  }
+
+  /**
+   * A transform from PLANit's default geographic system to the system of the code EPSG:4326 leaves a coordinate as it
+   * is, both being longitude first
+   */
+  @Test
+  public void mathTransformFromDefaultGeographicToEpsg4326LeavesCoordinate() {
+    var transform = PlanitJtsUtils.findMathTransform(
+        PlanitJtsCrsUtils.DEFAULT_GEOGRAPHIC_CRS, PlanitCrsUtils.createCoordinateReferenceSystem("EPSG:4326"));
+    var transformed = PlanitJtsUtils.transformGeometry(PlanitJtsUtils.createPoint(151.2, -33.9), transform);
+
+    assertEquals(151.2, transformed.getCoordinate().x, 1e-9);
+    assertEquals(-33.9, transformed.getCoordinate().y, 1e-9);
+  }
+
+  /**
+   * A transform to the German grid, EPSG:31468, whose registry order is northing first, gives the easting first: near
+   * Munich an easting of about 4,468,000 metres and a northing of about 5,334,000 metres
+   */
+  @Test
+  public void mathTransformToGermanGridGivesEastingFirst() {
+    var transform = PlanitJtsUtils.findMathTransform(
+        PlanitJtsCrsUtils.DEFAULT_GEOGRAPHIC_CRS, PlanitCrsUtils.createCoordinateReferenceSystem("EPSG:31468"));
+    var munich = PlanitJtsUtils.transformGeometry(PlanitJtsUtils.createPoint(11.58, 48.14), transform);
+
+    assertEquals(4_468_000, munich.getCoordinate().x, 5_000);
+    assertEquals(5_334_000, munich.getCoordinate().y, 5_000);
   }
 
   /** A transform needs both coordinate reference systems */

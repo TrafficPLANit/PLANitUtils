@@ -14,7 +14,15 @@ import tech.units.indriya.unit.Units;
 import javax.measure.Unit;
 
 /** Utilities for coordinate Reference systems
- * 
+ * <p>
+ * Every coordinate reference system made here from a code is easting or longitude first, then northing or latitude,
+ * whatever axis order the EPSG registry defines for the code. The registry gives WGS84, {@code EPSG:4326}, latitude
+ * first, while PLANit holds every coordinate easting or longitude first, as JTS, WKT, Shapefile and GeoJSON do, and
+ * writes it that way. So in {@code EPSG:4326} the coordinate {@code 150.512796 -34.900145} is longitude 150.51,
+ * latitude -34.90, near Sydney, in memory, in every file PLANit reads or writes, and in every distance or transform;
+ * read latitude first, longitude 150 would be out of range.
+ * </p>
+ *
  * @author markr
  *
  */
@@ -69,9 +77,10 @@ public class PlanitCrsUtils {
 
   /**
    * Create a coordinate reference system from its code, e.g. "EPSG:4326" for WGS84, using the underlying geotools hsql
-   * authority factory. See {@code https://docs.geotools.org/latest/userguide/library/referencing/crs.html} for why
-   * the planit build includes the hsql dependency, so the codes given here can be turned into a viable CRS, and why
-   * this simple wrapper method is worth having in this utility class
+   * authority factory, easting or longitude first whatever the registry's axis order. See
+   * {@code https://docs.geotools.org/latest/userguide/library/referencing/crs.html} for why the planit build includes
+   * the hsql dependency, so the codes given here can be turned into a viable CRS, and why this simple wrapper method is
+   * worth having in this utility class
    * <p>
    * Always look up the CRS through this method: it keeps the geotools-HSQL dependency from messing up the logging of
    * PLANit, as the static initialiser of this class stops it from overwriting the logging configuration.
@@ -94,19 +103,15 @@ public class PlanitCrsUtils {
    * of a settings value, which the loader reports as a value of the wrong type, so it is reported once
    *
    * @param code for the CRS, such as {@code EPSG:28356}
-   * @return the created coordinate reference system, null when no system has the code
+   * @return the created coordinate reference system, easting or longitude first, null when no system has the code
    */
   public static CoordinateReferenceSystem createCoordinateReferenceSystemWithoutWarning(String code) {
     silenceHsqlLogging();
     try {
       /* decode lookup is performed using the gt hsql database which is loaded as dependency in pom */
-      return CRS.decode(code);
-    } catch (Exception e1) {
-      try {
-        return CRS.decode(code, true);
-      } catch (Exception e2) {
-        return null;
-      }
+      return CRS.decode(code, true);
+    } catch (Exception e) {
+      return null;
     }
   }
 
