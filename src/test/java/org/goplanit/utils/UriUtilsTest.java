@@ -6,16 +6,20 @@ import org.goplanit.utils.misc.UrlUtils;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Tests of {@link UriUtils}, and of {@link UrlUtils} turning a URL into a local path
+ * Tests of {@link UriUtils}, and of {@link UrlUtils} turning a URL into a local path and finding a local file
  *
  * @author markr
  */
@@ -61,5 +65,20 @@ public class UriUtilsTest {
     assertEquals(file, UrlUtils.asLocalPathOrThrow(file.toUri().toURL(), "File %s is not local"));
     assertThrows(PlanItRunTimeException.class,
         () -> UrlUtils.asLocalPathOrThrow(new URL("https://example.org/x.tntp"), "File %s is not local"));
+  }
+
+  /**
+   * A local file is found by its URL, and by its absolute path given as text, on any system and with a space in a
+   * folder name, as in {@code C:/my data/x.osm} or {@code /home/my data/x.osm}
+   */
+  @Test
+  public void testLocalFileFoundByUrlAndAbsolutePath() throws IOException {
+    var file = Files.createDirectories(tempDir.resolve("my data")).resolve("x.osm");
+    Files.writeString(file, "<osm/>");
+    assertTrue(UrlUtils.isLocalFile(file.toUri().toURL()));
+
+    var url = UrlUtils.createFrom(file.toAbsolutePath().toString());
+    assertNotNull(url);
+    assertEquals(file, UrlUtils.asLocalPath(url));
   }
 }

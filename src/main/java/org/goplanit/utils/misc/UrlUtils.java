@@ -7,6 +7,7 @@ import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.logging.Logger;
@@ -41,15 +42,18 @@ public class UrlUtils {
     }      
   }
   
-  /** Test if URL is a local file
-   * 
+  /** Test if URL is an existing local file, its path read as {@link #asLocalPath(URL)} does, so on any system and with
+   * escaped characters such as a space
+   *
    * @param url to verify
-   * @return true when local, false otherwise
+   * @return true when a local file, false otherwise
    */
   public static boolean isLocalFile(URL url) {
-    return isLocal(url) &&
-        new File(
-            StringUtils.removeInitialStringWhenPresent(url.getFile(), "/")).isFile();
+    if (!isLocal(url)) {
+      return false;
+    }
+    var localPath = asLocalPath(url);
+    return localPath != null && Files.isRegularFile(localPath);
   }
   
   /** Test if URL is a local file
