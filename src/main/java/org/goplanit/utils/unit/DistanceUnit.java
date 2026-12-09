@@ -28,6 +28,9 @@ public class DistanceUnit extends SimpleUnit{
   /** foot to meter conversion multiplier, the international foot */
   private static final double FOOT_2_METER = 0.3048;
 
+  /** nautical mile to meter conversion multiplier, the international nautical mile */
+  private static final double NAUTICAL_MILE_2_METER = 1852;
+
   /**
    * The meters in one of the given distance unit type
    *
@@ -47,6 +50,8 @@ public class DistanceUnit extends SimpleUnit{
       return MILE_2_METER;
     case FOOT:
       return FOOT_2_METER;
+    case NAUTICAL_MILE:
+      return NAUTICAL_MILE_2_METER;
     default:
       throw new PlanItRunTimeException("Conversion illegal or not supported for distance unit %s", unitType);
     }

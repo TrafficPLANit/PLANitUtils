@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Distances converted between metres, kilometres, miles and feet, each unit also to itself
+ * Distances converted between metres, kilometres, miles, feet and nautical miles, each unit also to itself
  *
  * @author markr
  */
@@ -37,5 +37,14 @@ public class DistanceUnitTest {
     assertEquals(1, DistanceUnit.convertMeterTo(UnitType.FOOT, 0.3048), 1e-12);
     assertEquals(1_000, DistanceUnit.convertKmTo(UnitType.FOOT, 0.3048), 1e-9);
     assertEquals(5_280, Unit.MILE.convertTo(Unit.FOOT, 1), 1e-9);
+  }
+
+  /** a nautical mile is 1,852 m, so it converts to and from metres, kilometres and miles */
+  @Test
+  public void testNauticalMiles() {
+    assertEquals(1_852, Unit.NAUTICAL_MILE.convertTo(Unit.METER, 1), 1e-9);
+    assertEquals(1.852, Unit.NAUTICAL_MILE.convertTo(Unit.KM, 1), 1e-12);
+    assertEquals(1, DistanceUnit.convertKmTo(UnitType.NAUTICAL_MILE, 1.852), 1e-12);
+    assertEquals(1_852 / 1_609.344, Unit.NAUTICAL_MILE.convertTo(Unit.MILE, 1), 1e-12);
   }
 }

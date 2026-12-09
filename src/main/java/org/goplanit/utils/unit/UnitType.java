@@ -9,6 +9,7 @@ public enum UnitType {
   METER(UnitGroup.DISTANCE,"M"),
   MILE(UnitGroup.DISTANCE,"MI"),
   FOOT(UnitGroup.DISTANCE,"FT"),
+  NAUTICAL_MILE(UnitGroup.DISTANCE,"NMI"),
   HOUR(UnitGroup.TIME,"H"),
   MINUTE(UnitGroup.TIME,"MIN"),
   SECOND(UnitGroup.TIME,"S"),

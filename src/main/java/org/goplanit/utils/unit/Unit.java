@@ -56,6 +56,11 @@ public interface Unit {
   public static final DistanceUnit FOOT = (DistanceUnit) Unit.of(UnitType.FOOT);
 
   /**
+   * predefined NAUTICAL_MILE DistanceUnit, as in knots, nautical miles per hour
+   */
+  public static final DistanceUnit NAUTICAL_MILE = (DistanceUnit) Unit.of(UnitType.NAUTICAL_MILE);
+
+  /**
    * predefined PCU VehiclesUnit
    */
   public static final VehiclesUnit PCU = (VehiclesUnit) Unit.of(UnitType.PCU);
