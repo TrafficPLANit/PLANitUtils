@@ -296,8 +296,8 @@ public class TypeConversionUtil {
    * constant, a path or folder in full, so it means the same wherever the text is read, a URL in full, a coordinate
    * reference system by its code, a decimal format by the pattern Java keeps for it, which may be written differently
    * from the pattern it was made from but formats the same (such as {@code #0.###} for {@code #.###}), and a time or
-   * distance unit by the name of its unit type. For example, 60.5 gives "60.5", {@link Integer#MAX_VALUE} gives "max", and the path
-   * data/x.pbf gives C:/work/data/x.pbf when the program runs in C:/work
+   * distance unit by the name of its unit type. For example, 60.5 gives "60.5", {@link Integer#MAX_VALUE} gives "max",
+   * and the path data/x.pbf gives C:/work/data/x.pbf when the program runs in C:/work
    *
    * @param value to give as text
    * @return the text

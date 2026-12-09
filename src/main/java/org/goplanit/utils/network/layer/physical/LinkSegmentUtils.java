@@ -4,6 +4,7 @@ import org.goplanit.utils.geo.PlanitJtsCrsUtils;
 import org.goplanit.utils.graph.directed.EdgeSegment;
 import org.goplanit.utils.math.Precision;
 import org.goplanit.utils.mode.Mode;
+import org.locationtech.jts.geom.Coordinate;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -298,5 +299,24 @@ public class LinkSegmentUtils {
       final LinkSegment segment, double reachMeters, final PlanitJtsCrsUtils crsUtils) {
     return LinkUtils.getAzimuthArrivingAtNodeInDegrees(
         segment.getParent(), segment.getDownstreamNode(), reachMeters, crsUtils);
+  }
+
+  /**
+   * The direction of travel along a link segment at the point of its link nearest a location, for example where a stop
+   * is placed on the track: the direction of the part of the link's geometry that point lies on, at an end node the
+   * part ending there. Unlike {@link #getAzimuthArrivingAtDownstreamNodeInDegrees}, which measures into a node, it
+   * judges a long or curving link where the location is
+   *
+   * @param segment to measure along, its link with a geometry
+   * @param location to find the nearest point of the segment's link to
+   * @param crsUtils to measure directions with
+   * @return the compass bearing of the direction of travel there, in degrees from 0 to 360, 0 north
+   */
+  public static double getAzimuthNearestToInDegrees(
+      final LinkSegment segment, final Coordinate location, final PlanitJtsCrsUtils crsUtils) {
+    var geometry = segment.getParent().getGeometry();
+    var part = crsUtils.getClosestProjectedLinearLocationOnLineString(location, geometry).getSegment(geometry);
+    double azimuth = crsUtils.getAzimuthInDegrees(part.p0, part.p1, true);
+    return segment.isParentGeometryInSegmentDirection(true) ? azimuth : (azimuth + 180) % 360;
   }
 }
