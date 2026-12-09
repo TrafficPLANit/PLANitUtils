@@ -6,6 +6,7 @@ import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import java.lang.reflect.Array;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -145,5 +146,28 @@ public class CollectionUtils {
   public static <T> List<T> copyToNonEmptyList(Collection<? extends T> values) {
     ExceptionUtils.throwIllegalArgumentIf(nullOrEmpty(values), "Values refused, there must be at least one");
     return List.copyOf(values);
+  }
+
+  /**
+   * The value given most often, of values given equally often the one given first, such as the name most of a road's
+   * parts carry, e.g., a, b, c and b give b, and c, a, a and c give c
+   *
+   * @param <T> type of the values
+   * @param values to count, in their order
+   * @return the most common value, null when there are none
+   */
+  public static <T> T findMostCommon(Collection<T> values) {
+    /* counted in the order each value is first given, so a tie goes to the value given first */
+    var countByValue = new LinkedHashMap<T, Integer>();
+    values.forEach(value -> countByValue.merge(value, 1, Integer::sum));
+    T mostCommon = null;
+    int highestCount = 0;
+    for (var entry : countByValue.entrySet()) {
+      if (entry.getValue() > highestCount) {
+        mostCommon = entry.getKey();
+        highestCount = entry.getValue();
+      }
+    }
+    return mostCommon;
   }
 }

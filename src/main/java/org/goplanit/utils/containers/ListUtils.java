@@ -3,17 +3,18 @@ package org.goplanit.utils.containers;
 import org.goplanit.utils.misc.Pair;
 import org.goplanit.utils.output.OutputUtils;
 
-import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.BiPredicate;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -169,33 +170,77 @@ public class ListUtils {
    * @return the disjoint sets, in the order of their first entry, each in the order of the entries
    */
   public static <T> List<Set<T>> extractDisjointSets(List<T> entries, Collection<Pair<T, T>> joinedPairs) {
-    /* the entries each entry is joined to directly */
-    var joinedTo = new HashMap<T, List<T>>();
-    for (var pair : joinedPairs) {
-      joinedTo.computeIfAbsent(pair.first(), key -> new ArrayList<>()).add(pair.second());
-      joinedTo.computeIfAbsent(pair.second(), key -> new ArrayList<>()).add(pair.first());
-    }
-    /* each entry not yet in a set starts one, which every entry it reaches through the pairs belongs to */
+    return extractDisjointSets(entries, joinedPairs, (first, second) -> true);
+  }
+
+  /**
+   * Divide entries into disjoint sets, sets that share no entry, as {@link #extractDisjointSets(List, Collection)}
+   * does, but join two sets only when a check on the two sets says they may.
+   * <p>
+   * Why: sometimes entries are linked in pairs, but some entries must never end up in the same set. Checking each pair
+   * on its own does not catch that. Say a may go with b, and b may go with c, but a and c must stay apart: each pair is
+   * fine on its own, yet together they put a and c in one set. So the check gets the two whole sets a pair would join,
+   * not just the pair's two entries.
+   * </p>
+   * <p>
+   * How: each entry starts in a set of its own. The pairs are taken one at a time, in the order given. For each pair,
+   * the check gets the set its first entry is in and the set its second entry is in, as they are at that moment. If the
+   * check says yes, the two sets become one; if it says no, they stay apart. A pair whose entries are in one set
+   * already changes nothing.
+   * </p>
+   * <p>
+   * Examples, with the entries a, b, c and d:
+   * </p>
+   * <ul>
+   * <li>Check "the two sets hold at most two entries together", pairs (a, b) and (c, d): both are allowed, giving
+   * {a, b} and {c, d}.</li>
+   * <li>Same check, pairs (a, b) and (b, c): (a, b) joins first. Then (b, c) would make {a, b, c}, three entries, so it
+   * is refused. The result is {a, b}, {c} and {d}.</li>
+   * <li>Same check and pairs, the other way round, (b, c) and then (a, b): now (b, c) joins and (a, b) is refused,
+   * giving {a}, {b, c} and {d}. So the order of the pairs matters: give the pairs that matter most first.</li>
+   * <li>Check "a and c are never in one set", pairs (a, b) and (b, c): (a, b) joins. Then (b, c) would bring c into the
+   * set that holds a, so it is refused, giving {a, b}, {c} and {d}. Checking the pair (b, c) alone would have let it
+   * through.</li>
+   * <li>Check that always says yes: the result is the same as {@link #extractDisjointSets(List, Collection)}, e.g., the
+   * pairs (a, b) and (b, c) give {a, b, c} and {d}.</li>
+   * </ul>
+   *
+   * @param <T> type of entry
+   * @param entries to divide, each ending up in exactly one of the sets
+   * @param joinedPairs pairs of entries to join where the check allows, taken in this order; each entry in a pair must
+   *     be one of the entries
+   * @param mayJoin the check: given the two sets a pair would join, as they are at that moment, true when they may
+   *     become one set. It gets read-only views of the sets
+   * @return the sets, in the order of their first entry, each listing its entries in the order of the entries, e.g.,
+   *     {a, b} before {c}, as a comes before c
+   */
+  public static <T> List<Set<T>> extractDisjointSets(
+      List<T> entries, Collection<Pair<T, T>> joinedPairs, BiPredicate<Set<T>, Set<T>> mayJoin) {
+    /* each entry starts in a set of its own; a pair joins the smaller of its two sets into the larger */
     var setOf = new HashMap<T, Set<T>>();
-    var disjointSets = new ArrayList<Set<T>>();
-    for (var entry : entries) {
-      if (setOf.containsKey(entry)) {
+    entries.forEach(entry -> setOf.put(entry, new HashSet<>(List.of(entry))));
+    for (var pair : joinedPairs) {
+      var firstSet = setOf.get(pair.first());
+      var secondSet = setOf.get(pair.second());
+      if (firstSet == secondSet
+          || !mayJoin.test(Collections.unmodifiableSet(firstSet), Collections.unmodifiableSet(secondSet))) {
         continue;
       }
-      var set = new LinkedHashSet<T>();
-      disjointSets.add(set);
-      setOf.put(entry, set);
-      var pending = new ArrayDeque<>(List.of(entry));
-      while (!pending.isEmpty()) {
-        for (var joined : joinedTo.getOrDefault(pending.pop(), List.of())) {
-          if (setOf.putIfAbsent(joined, set) == null) {
-            pending.push(joined);
-          }
-        }
-      }
+      var larger = firstSet.size() >= secondSet.size() ? firstSet : secondSet;
+      var smaller = larger == firstSet ? secondSet : firstSet;
+      larger.addAll(smaller);
+      smaller.forEach(entry -> setOf.put(entry, larger));
     }
-    /* fill each set in the order of the entries */
-    entries.forEach(entry -> setOf.get(entry).add(entry));
+    /* the sets in the order of their first entry, each in the order of the entries */
+    var orderedSetOf = new IdentityHashMap<Set<T>, Set<T>>();
+    var disjointSets = new ArrayList<Set<T>>();
+    for (var entry : entries) {
+      orderedSetOf.computeIfAbsent(setOf.get(entry), set -> {
+        var orderedSet = new LinkedHashSet<T>();
+        disjointSets.add(orderedSet);
+        return orderedSet;
+      }).add(entry);
+    }
     return disjointSets;
   }
 

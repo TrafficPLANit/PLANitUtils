@@ -20,6 +20,7 @@ import java.util.Set;
 import java.util.PriorityQueue;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.BiPredicate;
 import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -95,6 +96,28 @@ public class CollectionsTest {
   }
 
   /**
+   * Entries a to e with the pairs (a, b), (b, c) and (e, d), where two sets may join only when they hold at most two
+   * entries together, give {a, b}, {c} and {d, e}: (b, c) is refused, as (a, b) joined first. With the first two pairs
+   * the other way around, (b, c) joins first and (a, b) is refused. The sets come in the order of their first entry,
+   * each in the order of the entries
+   */
+  @Test
+  public void extractDisjointSetsJoinsOnlyWhereAllowed() {
+    var entries = List.of("a", "b", "c", "d", "e");
+    BiPredicate<Set<String>, Set<String>> atMostTwoEntries = (first, second) -> first.size() + second.size() <= 2;
+
+    var disjointSets = ListUtils.extractDisjointSets(
+        entries, List.of(Pair.of("a", "b"), Pair.of("b", "c"), Pair.of("e", "d")), atMostTwoEntries);
+    var otherWayAround = ListUtils.extractDisjointSets(
+        entries, List.of(Pair.of("b", "c"), Pair.of("a", "b"), Pair.of("e", "d")), atMostTwoEntries);
+
+    assertEquals(List.of(List.of("a", "b"), List.of("c"), List.of("d", "e")),
+        disjointSets.stream().map(List::copyOf).collect(Collectors.toList()));
+    assertEquals(List.of(List.of("a"), List.of("b", "c"), List.of("d", "e")),
+        otherWayAround.stream().map(List::copyOf).collect(Collectors.toList()));
+  }
+
+  /**
    * Each number is kept when it and the numbers kept before it sum to at most 8. So 4 is left out after 5, while 2
    * and 1 after it are still kept
    */
@@ -142,6 +165,14 @@ public class CollectionsTest {
   @Test
   public void toOrderedSetKeepsTheOrderGiven() {
     assertEquals(List.of(3L, 1L), new ArrayList<>(CollectionUtils.toOrderedSet(3, 1, 3)));
+  }
+
+  /** The value given most often; of values given equally often, the one given first; none for no values */
+  @Test
+  public void findMostCommonGivesTheMostFrequentWithTiesToTheFirst() {
+    assertEquals("b", CollectionUtils.findMostCommon(List.of("a", "b", "c", "b")));
+    assertEquals("c", CollectionUtils.findMostCommon(List.of("c", "a", "a", "c")));
+    assertNull(CollectionUtils.findMostCommon(List.of()));
   }
 
   /** Neither level of a map of maps can be changed through it, while a later change to an inner map shows */
