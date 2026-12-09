@@ -1,5 +1,9 @@
 package org.goplanit.utils.unit;
 
+import org.goplanit.utils.exceptions.ExceptionUtils;
+
+import java.util.Locale;
+
 /** Simple unit that comprises a single unit
  * 
  * @author markr
@@ -18,6 +22,25 @@ public abstract class SimpleUnit implements Unit {
   protected SimpleUnit (UnitType unitType) {
     super();
     this.unitType = unitType;
+  }
+
+  /**
+   * The unit of the unit type with the given name, as a settings file gives it, refused when that type is in another
+   * group: {@code fromUnitTypeName("MILE", UnitGroup.DISTANCE)} gives miles, while
+   * {@code fromUnitTypeName("HOUR", UnitGroup.DISTANCE)} and {@code fromUnitTypeName("MILES", UnitGroup.DISTANCE)} are
+   * refused
+   *
+   * @param name of the unit type, such as MILE
+   * @param group the unit type must be in, such as {@link UnitGroup#DISTANCE}
+   * @return the unit
+   * @throws IllegalArgumentException when no unit type has the name, or it is in another group
+   */
+  public static SimpleUnit fromUnitTypeName(String name, UnitGroup group) {
+    /* throws an IllegalArgumentException for a name of no unit type */
+    var unitType = UnitType.valueOf(name);
+    ExceptionUtils.throwIllegalArgumentIf(unitType.getGroup() != group, "%s is no %s unit", name,
+        group.name().toLowerCase(Locale.ROOT));
+    return Unit.of(unitType);
   }
 
   /**

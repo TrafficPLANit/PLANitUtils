@@ -2,7 +2,6 @@ package org.goplanit.utils.unit;
 
 import java.util.logging.Logger;
 
-import org.goplanit.utils.exceptions.ExceptionUtils;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 
 /** Unit class for all time related units.
@@ -77,10 +76,7 @@ public class TimeUnit extends SimpleUnit{
    * @throws IllegalArgumentException when no unit type has the name, or its unit is no time unit
    */
   public static TimeUnit fromUnitTypeName(String name) {
-    /* throws an IllegalArgumentException for a name of no unit type */
-    var unitType = UnitType.valueOf(name);
-    ExceptionUtils.throwIllegalArgumentIf(unitType.getGroup() != UnitGroup.TIME, "%s is no time unit", name);
-    return (TimeUnit) Unit.of(unitType);
+    return (TimeUnit) SimpleUnit.fromUnitTypeName(name, UnitGroup.TIME);
   }
 
   /** convert millisecond to...
