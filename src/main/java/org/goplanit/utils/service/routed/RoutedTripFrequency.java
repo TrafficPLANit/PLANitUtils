@@ -8,9 +8,10 @@ import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
 /**
- * Interface for frequency based trips of a RoutedService. The route is defined based on legs on the parent ServiceNetwork the RoutedService - and therefore the trip - resides on.
- * Legs are ordered such that the first leg represents the starting point and the last the end point. It is expected that the legs combined are contiguous and imply the direction
- * of the route by their ordering.
+ * Interface for frequency based trips of a RoutedService. The route is defined based on legs on the parent
+ * ServiceNetwork the RoutedService - and therefore the trip - resides on. Legs are ordered such that the first leg
+ * represents the starting point and the last the end point. It is expected that the legs combined are contiguous and
+ * imply the direction of the route by their ordering.
  * 
  * @author markr
  *
@@ -144,7 +145,9 @@ public interface RoutedTripFrequency extends RoutedTrip, Iterable<ServiceLegSegm
     while(iter.hasNext()){
       int indexToRemove = iter.next() - indexOffset;
       if(indexToRemove <= prevIndex){
-        throw new PlanItRunTimeException("trip frequency service leg segment's to remove cannot contain duplicates and should be provided in ascending order");
+        throw new PlanItRunTimeException(
+            "trip frequency service leg segment's to remove cannot contain duplicates and should be provided in "
+                + "ascending order");
       }
       removeLegSegment(indexToRemove);
       ++indexOffset; // each removed entry shifts remaining indices one to the left, account for that
@@ -164,7 +167,7 @@ public interface RoutedTripFrequency extends RoutedTrip, Iterable<ServiceLegSegm
    *
    * @return service leg segments as stream
    */
-  public default Stream<ServiceLegSegment> getLegSegmentsAsStream(){
+  public default Stream<ServiceLegSegment> streamLegSegments(){
     return StreamSupport.stream(spliterator(), false);
   }
 }

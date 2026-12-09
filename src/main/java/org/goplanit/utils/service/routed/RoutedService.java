@@ -12,7 +12,6 @@ import org.locationtech.jts.geom.MultiLineString;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
  * Interface to reflect a routed service. A routed service reflects a route on a service network comprising of one or
@@ -166,19 +165,13 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
    * @return combined geometry of all service leg segments used by the service
    */
   public default MultiLineString extractGeometry(boolean includeScheduledTrips, boolean includeFrequencyBasedTrips){
-    var scheduleTrips = getTripInfo().getScheduleBasedTrips();
-
-    var scheduledLegSegmentStream = scheduleTrips.stream().flatMap( srt -> srt.getRelativeLegTimingsAsStream()).map(
-        rlt -> rlt.getParentLegSegment());
-    var frequencyTripLegSegmentStream =
-        getTripInfo().getFrequencyBasedTrips().stream().flatMap(frt -> frt.getLegSegmentsAsStream());
-
-    /* all unique leg segments */
-    var allLegSegmentStream = Stream.concat(includeScheduledTrips ? scheduledLegSegmentStream : Stream.empty(),
-        includeFrequencyBasedTrips ?frequencyTripLegSegmentStream : Stream.empty()).distinct();
-
-    var legSegmentsAsLineStrings =
-        allLegSegmentStream.map( ls -> ls.getGeometry()).collect(Collectors.toCollection(TreeSet::new));
+    /* all unique leg segments of the kinds of trip asked for */
+    var legSegmentsAsLineStrings = getTripInfo()
+        .streamLegSegments(
+            trip -> trip instanceof RoutedTripSchedule ? includeScheduledTrips : includeFrequencyBasedTrips)
+        .distinct()
+        .map(ls -> ls.getGeometry())
+        .collect(Collectors.toCollection(TreeSet::new));
     return PlanitJtsUtils.createMultiLineString(
         legSegmentsAsLineStrings.toArray(new LineString[legSegmentsAsLineStrings.size()]));
   }

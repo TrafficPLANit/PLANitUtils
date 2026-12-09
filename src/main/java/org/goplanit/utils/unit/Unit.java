@@ -46,6 +46,16 @@ public interface Unit {
   public static final DistanceUnit METER = (DistanceUnit) Unit.of(UnitType.METER);
 
   /**
+   * predefined MILE DistanceUnit
+   */
+  public static final DistanceUnit MILE = (DistanceUnit) Unit.of(UnitType.MILE);
+
+  /**
+   * predefined FOOT DistanceUnit
+   */
+  public static final DistanceUnit FOOT = (DistanceUnit) Unit.of(UnitType.FOOT);
+
+  /**
    * predefined PCU VehiclesUnit
    */
   public static final VehiclesUnit PCU = (VehiclesUnit) Unit.of(UnitType.PCU);

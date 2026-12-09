@@ -108,10 +108,13 @@ public interface ManagedIdEntities<E extends ManagedId> extends LongMapWrapper<E
   }
 
   /**
-   * Group the entities by the key the classifier gives, each group in the order of the container. An entity whose key
-   * is null is left out, such as a person without a household when grouping persons by household
+   * Group the entities by the key the classifier gives, each group in the order its first entity comes in the container,
+   * and its entities in the order of the container. An entity whose key is null is left out, such as a person without a
+   * household when grouping persons by household
    * <p>
-   * {@link Collectors#groupingBy(Function)} throws on a null key, so the groups are collected here instead.
+   * {@link Collectors#groupingBy(Function)} throws on a null key, so the groups are collected here instead. The groups
+   * keep the order of the container rather than that of the keys' hash codes, so a caller going through them in turn
+   * does the same whatever ids the keys carry.
    * </p>
    *
    * @param classifier for group by
@@ -119,7 +122,7 @@ public interface ManagedIdEntities<E extends ManagedId> extends LongMapWrapper<E
    * @param <K> classifier to apply
    */
   public default <K> Map<K, List<E>> groupBy(Function<? super E, ? extends K> classifier){
-    var groups = new HashMap<K, List<E>>();
+    var groups = new LinkedHashMap<K, List<E>>();
     this.stream().forEach(entity -> {
       K key = classifier.apply(entity);
       if (key != null) {

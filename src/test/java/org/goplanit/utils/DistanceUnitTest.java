@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /**
- * Distances converted between metres and kilometres, each unit also to itself
+ * Distances converted between metres, kilometres, miles and feet, each unit also to itself
  *
  * @author markr
  */
@@ -24,5 +24,18 @@ public class DistanceUnitTest {
 
     assertEquals(2_000, Unit.KM.convertTo(Unit.METER, 2));
     assertEquals(2, Unit.KM.convertTo(Unit.KM, 2));
+  }
+
+  /** a mile is 1,609.344 m and a foot 0.3048 m, so miles and feet convert to and from metres, kilometres and each
+   * other */
+  @Test
+  public void testMilesAndFeet() {
+    assertEquals(1_609.344, Unit.MILE.convertTo(Unit.METER, 1), 1e-9);
+    assertEquals(1.609344, Unit.MILE.convertTo(Unit.KM, 1), 1e-12);
+    assertEquals(1, Unit.KM.convertTo(Unit.MILE, 1.609344), 1e-12);
+    assertEquals(0.3048, Unit.FOOT.convertTo(Unit.METER, 1), 1e-12);
+    assertEquals(1, DistanceUnit.convertMeterTo(UnitType.FOOT, 0.3048), 1e-12);
+    assertEquals(1_000, DistanceUnit.convertKmTo(UnitType.FOOT, 0.3048), 1e-9);
+    assertEquals(5_280, Unit.MILE.convertTo(Unit.FOOT, 1), 1e-9);
   }
 }

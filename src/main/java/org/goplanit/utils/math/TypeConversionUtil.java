@@ -6,7 +6,10 @@ import org.goplanit.utils.geo.PlanitCrsUtils;
 import org.goplanit.utils.misc.FileUtils;
 import org.goplanit.utils.misc.UriUtils;
 import org.goplanit.utils.reflection.ReflectionUtils;
+import org.goplanit.utils.unit.DistanceUnit;
+import org.goplanit.utils.unit.SimpleUnit;
 import org.goplanit.utils.unit.TimeUnit;
+import org.goplanit.utils.unit.UnitGroup;
 
 import java.io.File;
 import java.math.BigDecimal;
@@ -49,6 +52,7 @@ public class TypeConversionUtil {
       /* throws an IllegalArgumentException for a pattern Java does not accept */
       Map.entry(DecimalFormat.class, DecimalFormat::new),
       Map.entry(TimeUnit.class, TimeUnit::fromUnitTypeName),
+      Map.entry(DistanceUnit.class, name -> SimpleUnit.fromUnitTypeName(name, UnitGroup.DISTANCE)),
       Map.entry(LocalTime.class, TypeConversionUtil::toLocalTime));
 
   /**
@@ -232,7 +236,8 @@ public class TypeConversionUtil {
    * reflection, that a value read from a file is passed to. It takes text, the primitive types and their wrappers,
    * {@code Number} (a Long for a whole number, otherwise a Double), enums by the exact name of a constant,
    * {@code Path} and {@code File}, {@code URL}, a coordinate reference system by its code, a decimal format by its
-   * pattern, a time unit by the name of its unit type and a clock time, such as {@code 06:00} or {@code 06:00:30}, as a
+   * pattern, a time or distance unit by the name of its unit type, such as {@code HOUR} or {@code MILE}, and a clock
+   * time, such as {@code 06:00} or {@code 06:00:30}, as a
    * {@code LocalTime}. {@code max} is the largest value of a whole number type,
    * such as {@link Integer#MAX_VALUE} for an int. A path, and a URL without a scheme, is read against the folder when
    * it is relative, so a file can name other files relative to itself. It is strict: only true and false are booleans
@@ -290,8 +295,8 @@ public class TypeConversionUtil {
    * or number as Java writes it, the largest value of a whole number type as {@code max}, an enum by the name of its
    * constant, a path or folder in full, so it means the same wherever the text is read, a URL in full, a coordinate
    * reference system by its code, a decimal format by the pattern Java keeps for it, which may be written differently
-   * from the pattern it was made from but formats the same (such as {@code #0.###} for {@code #.###}), and a time unit
-   * by the name of its unit type. For example, 60.5 gives "60.5", {@link Integer#MAX_VALUE} gives "max", and the path
+   * from the pattern it was made from but formats the same (such as {@code #0.###} for {@code #.###}), and a time or
+   * distance unit by the name of its unit type. For example, 60.5 gives "60.5", {@link Integer#MAX_VALUE} gives "max", and the path
    * data/x.pbf gives C:/work/data/x.pbf when the program runs in C:/work
    *
    * @param value to give as text
@@ -318,8 +323,8 @@ public class TypeConversionUtil {
     if (value instanceof DecimalFormat) {
       return ((DecimalFormat) value).toPattern();
     }
-    if (value instanceof TimeUnit) {
-      return ((TimeUnit) value).getUnitType().name();
+    if (value instanceof SimpleUnit) {
+      return ((SimpleUnit) value).getUnitType().name();
     }
     if (value instanceof LocalTime) {
       return DateTimeFormatter.ISO_LOCAL_TIME.format((LocalTime) value);

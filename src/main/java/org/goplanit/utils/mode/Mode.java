@@ -120,6 +120,14 @@ public interface Mode extends ExternalIdAble, ManagedId {
     return hasPhysicalFeatures() && getPhysicalFeatures().getTrackType() == TrackModeType.RAIL;
   }
 
+  /** Verify if this mode travels on water, e.g., ferry
+   *
+   * @return true when a water mode, false otherwise, including when it has no physical features
+   */
+  public default boolean isWaterMode() {
+    return hasPhysicalFeatures() && getPhysicalFeatures().getTrackType() == TrackModeType.WATER;
+  }
+
   /** Verify if this mode is a motorised road mode or a rail mode, see {@link #isMotorisedRoadMode()} and
    * {@link #isRailMode()}: the traffic a traffic signal controls
    *
@@ -127,6 +135,16 @@ public interface Mode extends ExternalIdAble, ManagedId {
    */
   public default boolean isMotorisedRoadOrRailMode() {
     return isMotorisedRoadMode() || isRailMode();
+  }
+
+  /** Verify if this mode is a rail mode or a water mode, see {@link #isRailMode()} and {@link #isWaterMode()}: the
+   * modes whose vehicles may turn back at a stop, as a train at the end of a line or a ferry leaving a wharf the way
+   * it came
+   *
+   * @return true when either, false otherwise, including when it has no physical features
+   */
+  public default boolean isRailOrWaterMode() {
+    return isRailMode() || isWaterMode();
   }
 
   /** Verify if this mode is the predefined tram or light rail mode

@@ -11,8 +11,9 @@ import org.goplanit.utils.network.layer.physical.LinkSegment;
 import org.goplanit.utils.network.layer.service.ServiceLegSegment;
 
 /**
- * The schedule with on or more departures for a routed service as well as the relative timings of each leg for each departure. Each leg timing is in an ordered position, meaning
- * that the first timing represents the first leg of the routed service and the last leg the final leg etc.
+ * The schedule with on or more departures for a routed service as well as the relative timings of each leg for each
+ * departure. Each leg timing is in an ordered position, meaning that the first timing represents the first leg of the
+ * routed service and the last leg the final leg etc.
  * 
  * @author markr
  *
@@ -93,7 +94,7 @@ public interface RoutedTripSchedule extends RoutedTrip, Iterable<RelativeLegTimi
    * Collect the relative leg timings as stream rather than iterable
    * @return stream of relative leg timings
    */
-  public default Stream<RelativeLegTiming> getRelativeLegTimingsAsStream() {
+  public default Stream<RelativeLegTiming> streamRelativeLegTimings() {
     return IterableUtils.asStream(this);
   }
 
