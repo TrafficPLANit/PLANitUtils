@@ -1,6 +1,7 @@
 package org.goplanit.utils.network.layer.macroscopic;
 
 import org.goplanit.utils.graph.directed.EdgeSegment;
+import org.goplanit.utils.mode.Mode;
 import org.goplanit.utils.mode.TrackModeType;
 
 import java.util.function.Predicate;
@@ -51,19 +52,33 @@ public class MacroscopicLinkSegmentUtils {
    */
   public static boolean isExclusivelyOfTrackType(
       final MacroscopicLinkSegmentType linkSegmentType, final TrackModeType trackType) {
+    return isExclusivelyOfModeMatching(linkSegmentType,
+        mode -> mode.hasPhysicalFeatures() && mode.getPhysicalFeatures().getTrackType() == trackType);
+  }
+
+  /**
+   * Verify whether every mode a link segment type grants access to meets the condition, for example that a type is
+   * for train or metro only
+   *
+   * @param linkSegmentType to verify, may be null
+   * @param condition every allowed mode must meet
+   * @return true when the type grants access to at least one mode and every such mode meets the condition, false
+   *         otherwise
+   */
+  public static boolean isExclusivelyOfModeMatching(
+      final MacroscopicLinkSegmentType linkSegmentType, final Predicate<Mode> condition) {
     if (linkSegmentType == null) {
       return false;
     }
 
     var allowedModes = linkSegmentType.getAllowedModes();
     if (allowedModes == null || allowedModes.isEmpty()) {
-      /* guard against an empty set matching every track type vacuously, which would make a type without any
-       * mode access qualify for all of them at once */
+      /* guard against an empty set matching every condition vacuously, which would make a type without any mode
+       * access qualify for all of them at once, such as every track type */
       return false;
     }
 
-    return allowedModes.stream().allMatch(
-        mode -> mode.hasPhysicalFeatures() && mode.getPhysicalFeatures().getTrackType() == trackType);
+    return allowedModes.stream().allMatch(condition);
   }
 
   /**
