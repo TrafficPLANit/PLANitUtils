@@ -155,6 +155,14 @@ public interface Mode extends ExternalIdAble, ManagedId {
     return isPredefinedModeType(PredefinedModeType.TRAM) || isPredefinedModeType(PredefinedModeType.LIGHTRAIL);
   }
 
+  /** Verify if this mode is the predefined train or subway mode
+   *
+   * @return true when a train or subway mode, false otherwise, including for a custom mode
+   */
+  public default boolean isTrainOrSubwayMode() {
+    return isPredefinedModeType(PredefinedModeType.TRAIN) || isPredefinedModeType(PredefinedModeType.SUBWAY);
+  }
+
   /** Verify if use features are available
    * @return true if available, false otherwise
    */

@@ -1,6 +1,7 @@
 package org.goplanit.utils.network.layer.physical;
 
 import org.goplanit.utils.geo.PlanitJtsCrsUtils;
+import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.goplanit.utils.graph.directed.EdgeSegment;
 import org.goplanit.utils.math.Precision;
 import org.goplanit.utils.mode.Mode;
@@ -318,5 +319,27 @@ public class LinkSegmentUtils {
     var part = crsUtils.getClosestProjectedLinearLocationOnLineString(location, geometry).getSegment(geometry);
     double azimuth = crsUtils.getAzimuthInDegrees(part.p0, part.p1, true);
     return segment.isParentGeometryInSegmentDirection(true) ? azimuth : (azimuth + 180) % 360;
+  }
+
+  /**
+   * Verify whether a link segment's direction of travel near a location, see {@link #getAzimuthNearestToInDegrees},
+   * differs by more than the given angle from every given direction. For example, with 90 degrees, whether a track near
+   * a platform runs the other way to every track the platform is connected to
+   *
+   * @param segment to verify, its link with a geometry
+   * @param location to take its direction of travel near
+   * @param azimuthsInDegrees the directions to compare with, compass bearings in degrees
+   * @param degrees the angle its direction must differ by from each, more than this
+   * @param crsUtils to measure directions with
+   * @return true when its direction differs by more than the angle from every given direction, false otherwise
+   */
+  public static boolean isAzimuthNearestToMoreThanDegreesFromAll(
+      final LinkSegment segment,
+      final Coordinate location,
+      final Collection<Double> azimuthsInDegrees,
+      final double degrees,
+      final PlanitJtsCrsUtils crsUtils) {
+    double azimuth = getAzimuthNearestToInDegrees(segment, location, crsUtils);
+    return azimuthsInDegrees.stream().allMatch(given -> PlanitJtsUtils.minDiffAngleInDegrees(azimuth, given) > degrees);
   }
 }
