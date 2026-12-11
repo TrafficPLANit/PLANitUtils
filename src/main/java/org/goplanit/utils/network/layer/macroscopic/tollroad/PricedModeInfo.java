@@ -17,9 +17,9 @@ import java.util.stream.Collectors;
  * <p>
  * A toll road, a scheme, a price override, a cap and a minimum each say which modes pay in one of three ways, as the
  * XML gives it: {@code pricedmoderefs="heavygoods"} names them, {@code pricedexemptmoderefs="motorbike"} takes modes
- * out of those paying by default, and neither leaves the default. Holding one priced mode info, made through
- * {@link #named}, {@link #exempting} or {@link #byDefault}, means none of them can hold both, and a writer writes back
- * what was given. Which modes that comes to depends on who asks:
+ * out of those paying by default, and neither names any, so the modes are priced implicitly. Holding one priced mode
+ * info, made through {@link #named}, {@link #exempting} or {@link #implicitlyPriced}, means none of them can hold both,
+ * and a writer writes back what was given. Which modes that comes to depends on who asks:
  * </p>
  * <pre>
  * var pricedModes = tollRoad.getPricedModeInfo()
@@ -38,7 +38,7 @@ public final class PricedModeInfo implements Serializable {
   private static final long serialVersionUID = 1L;
 
   /** the one priced mode info naming and exempting no modes */
-  private static final PricedModeInfo BY_DEFAULT = new PricedModeInfo(List.of(), List.of());
+  private static final PricedModeInfo IMPLICITLY_PRICED = new PricedModeInfo(List.of(), List.of());
 
   /** the modes named, in the order given, empty unless the modes are given by name */
   private final List<Mode> pricedModes;
@@ -92,12 +92,12 @@ public final class PricedModeInfo implements Serializable {
   }
 
   /**
-   * The modes that pay left to the default, so those paying by default do
+   * The modes that pay left implicit, so those paying by default do
    *
    * @return the priced mode info
    */
-  public static PricedModeInfo byDefault() {
-    return BY_DEFAULT;
+  public static PricedModeInfo implicitlyPriced() {
+    return IMPLICITLY_PRICED;
   }
 
   /**
@@ -123,7 +123,7 @@ public final class PricedModeInfo implements Serializable {
    *
    * @return true when neither named nor exempted
    */
-  public boolean isByDefault() {
+  public boolean isImplicitlyPriced() {
     return pricedModes.isEmpty() && exemptedModes.isEmpty();
   }
 

@@ -70,7 +70,7 @@ public interface PriceCap extends ExternalIdAble, ManagedId, Serializable {
   /**
    * The modes capped
    *
-   * @return the priced mode info, by default for every mode the schemes charge
+   * @return the priced mode info, implicitly priced for every mode the schemes charge
    */
   public abstract PricedModeInfo getPricedModeInfo();
 

@@ -26,7 +26,7 @@ public interface ModesMinimumPrice extends Serializable {
   /**
    * The modes the minimum is for
    *
-   * @return the priced mode info, by default for every mode the scheme charges
+   * @return the priced mode info, implicitly priced for every mode the scheme charges
    */
   public abstract PricedModeInfo getPricedModeInfo();
 
