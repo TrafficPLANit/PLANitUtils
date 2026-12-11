@@ -6,10 +6,14 @@ public enum UnitType {
   VEH(UnitGroup.VEHICLES,"VEH"),
   PCU(UnitGroup.VEHICLES,"PCU"),
   KM(UnitGroup.DISTANCE,"KM"),
-  METER(UnitGroup.DISTANCE,"M"),     
+  METER(UnitGroup.DISTANCE,"M"),
+  MILE(UnitGroup.DISTANCE,"MI"),
+  FOOT(UnitGroup.DISTANCE,"FT"),
+  NAUTICAL_MILE(UnitGroup.DISTANCE,"NMI"),
   HOUR(UnitGroup.TIME,"H"),
-  SECOND(UnitGroup.TIME,"S"),
   MINUTE(UnitGroup.TIME,"MIN"),
+  SECOND(UnitGroup.TIME,"S"),
+  MILLISECOND(UnitGroup.TIME,"MS"),
   SRS(UnitGroup.SRS,"SRS");
   
   protected UnitGroup group;

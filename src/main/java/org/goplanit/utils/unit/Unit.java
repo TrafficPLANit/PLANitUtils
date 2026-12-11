@@ -29,6 +29,11 @@ public interface Unit {
    * predefined SECOND TimeUnit
    */
   public static final TimeUnit SECOND =(TimeUnit) Unit.of(UnitType.SECOND);
+
+  /**
+   * predefined SECOND TimeUnit
+   */
+  public static final TimeUnit MILLISECOND = (TimeUnit) Unit.of(UnitType.MILLISECOND);
   
   /**
    * predefined KM DistanceUnit
@@ -39,6 +44,21 @@ public interface Unit {
    * predefined METER DistanceUnit
    */
   public static final DistanceUnit METER = (DistanceUnit) Unit.of(UnitType.METER);
+
+  /**
+   * predefined MILE DistanceUnit
+   */
+  public static final DistanceUnit MILE = (DistanceUnit) Unit.of(UnitType.MILE);
+
+  /**
+   * predefined FOOT DistanceUnit
+   */
+  public static final DistanceUnit FOOT = (DistanceUnit) Unit.of(UnitType.FOOT);
+
+  /**
+   * predefined NAUTICAL_MILE DistanceUnit, as in knots, nautical miles per hour
+   */
+  public static final DistanceUnit NAUTICAL_MILE = (DistanceUnit) Unit.of(UnitType.NAUTICAL_MILE);
 
   /**
    * predefined PCU VehiclesUnit
@@ -138,8 +158,8 @@ public interface Unit {
    * @return combined unit created
    */
   public static GroupUnit of(UnitType[] numeratorUnits, UnitType[] denominatorUnits) {
-    SimpleUnit[] numeratorUnitTypes = Arrays.stream(numeratorUnits).map( unit -> Unit.of(unit)).toArray(SimpleUnit[]::new);
-    SimpleUnit[] denominatorUnitTypes = Arrays.stream(denominatorUnits).map( unit -> Unit.of(unit)).toArray(SimpleUnit[]::new);
+    SimpleUnit[] numeratorUnitTypes = Arrays.stream(numeratorUnits).map(Unit::of).toArray(SimpleUnit[]::new);
+    SimpleUnit[] denominatorUnitTypes = Arrays.stream(denominatorUnits).map(Unit::of).toArray(SimpleUnit[]::new);
     return new GroupUnit(numeratorUnitTypes).per(denominatorUnitTypes);    
   }
     
