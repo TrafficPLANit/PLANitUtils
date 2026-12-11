@@ -45,17 +45,35 @@ public interface ZoningModifier extends ZoningModifierEventProducer, LoggableMod
   public abstract void recreateTransferZoneGroupIds();
 
   /**
-   * Remove any transfer zones not associated with any directed connectoids, i.e., not connected to any physical
-   * network layer and therefore considered dangling. A removed transfer zone that belongs to a transfer zone group is
-   * also removed from that group
+   * Remove the dangling transfer zones, see {@link #removeDanglingTransferZones(boolean, boolean)}, a zone no vehicle
+   * stops at counting as dangling, whatever access and egress it has
    *
+   * @param recreateIds when true recreate all zone ids, false do not
+   */
+  public default void removeDanglingTransferZones(boolean recreateIds) {
+    removeDanglingTransferZones(recreateIds, true);
+  }
+
+  /**
+   * Remove the dangling transfer zones: those no connectoid gives an access zone entry, i.e., not connected to any
+   * physical network layer, and, when asked, those no connectoid gives a vehicle stop entry. The entries of such a zone
+   * go with it, and a connectoid left without entries goes too. A removed transfer zone that belongs to a transfer zone
+   * group is also removed from that group
+   * <p>
+   * Why the second kind: a zone's access and egress entries let travellers walk or cycle to and from it, which serves
+   * no one when no vehicle stops at the zone to board or leave. For example, a stop's zone whose vehicle stop
+   * connectoid was removed as no service calls there, but which kept its walking access, is dangling.
+   * </p>
    * <p>
    *   fires two #RecreatedZoningEntitiesManagedIdsEvent upon completion for transfer zones
    * </p>
    *
    * @param recreateIds when true recreate all zone ids, false do not
+   * @param removeZonesWithoutVehicleStopConnectoid when true a zone no connectoid gives a vehicle stop entry is
+   *                                                dangling too, when false only a zone no connectoid gives any entry
    */
-  public abstract void removeDanglingTransferZones(boolean recreateIds);
+  public abstract void removeDanglingTransferZones(
+      boolean recreateIds, boolean removeZonesWithoutVehicleStopConnectoid);
 
   /**
    * Remove any od zones not associated with any connectoids, i.e., not connected to any physical network layer and
