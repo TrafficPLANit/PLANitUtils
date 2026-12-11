@@ -8,7 +8,12 @@ import java.util.logging.Logger;
  * Convenience class to track unique ids across the classes that use a generator for their id members. Ids are
  * generated from zero, consecutively. They are unique per parent: when the same class is registered twice with
  * different parents, its ids are unique per parent but not across parents.
- * 
+ * <p>
+ * Ids may be taken from several threads at once, of one token or of different ones: every method touching the tokens
+ * holds the class's lock. Without it, two threads registering a new token at the same moment could corrupt the one map
+ * of tokens, and two threads taking ids of one token could get the same id.
+ * </p>
+ *
  * @author markr
  *
  */
@@ -27,7 +32,7 @@ public final class IdGenerator {
    * @param token the group for which ids will be generated
    * @return created IdGenerator
    */
-  private static LocalIdGenerator createIdGeneratorForParent(IdGroupingToken token) {
+  private static synchronized LocalIdGenerator createIdGeneratorForParent(IdGroupingToken token) {
     LocalIdGenerator idGenerator = new LocalIdGenerator();
     idGroups.put(token, idGenerator);
     LOGGER.fine("created id group for" + token.toString());
@@ -41,7 +46,7 @@ public final class IdGenerator {
    * @param theClass the class for which the id is being generated
    * @return the generated id
    */
-  public static long generateId(IdGroupingToken token, Class<?> theClass) {
+  public static synchronized long generateId(IdGroupingToken token, Class<?> theClass) {
     LocalIdGenerator idGeneratorForGroup = null;
     if (!idGroups.containsKey(token)) {
       idGeneratorForGroup = createIdGeneratorForParent(token);
@@ -54,7 +59,7 @@ public final class IdGenerator {
   /**
    * Reset the id generation across all registered tokens
    */
-  public static void reset() {
+  public static synchronized void reset() {
     idGroups.clear();
   }
 
@@ -63,7 +68,7 @@ public final class IdGenerator {
    * 
    * @param groupId to reset
    */
-  public static void reset(IdGroupingToken groupId) {
+  public static synchronized void reset(IdGroupingToken groupId) {
     if(idGroups.containsKey(groupId)) {
       idGroups.get(groupId).reset();
     }
@@ -75,7 +80,7 @@ public final class IdGenerator {
    * @param groupId to reset
    * @param theClass to reset
    */
-  public static void reset(IdGroupingToken groupId, Class<?> theClass ) {
+  public static synchronized void reset(IdGroupingToken groupId, Class<?> theClass ) {
     if( idGroups.containsKey(groupId)) {
         idGroups.get(groupId).reset(theClass);
     }
@@ -88,7 +93,7 @@ public final class IdGenerator {
    * @param theClass to reset
    * @param offset to use
    */  
-  public static void resetTo(IdGroupingToken groupId, Class<?> theClass, long offset) {
+  public static synchronized void resetTo(IdGroupingToken groupId, Class<?> theClass, long offset) {
     if( idGroups.containsKey(groupId)) {
       idGroups.get(groupId).resetTo(theClass, offset);
   }
@@ -118,7 +123,7 @@ public final class IdGenerator {
    * @param theClass to use
    * @return latest generated id, -1 if not available
    */
-  public static long getLatestIdForToken(IdGroupingToken token, Class<?> theClass) {
+  public static synchronized long getLatestIdForToken(IdGroupingToken token, Class<?> theClass) {
     if (idGroups.containsKey(token)) {
       LocalIdGenerator idGeneratorForGroup = idGroups.get(token);
       if(idGeneratorForGroup != null) {
@@ -132,7 +137,7 @@ public final class IdGenerator {
    * @param token to use
    * @return true if present, false otherwise
    */
-  public static boolean hasToken(IdGroupingToken token) {
+  public static synchronized boolean hasToken(IdGroupingToken token) {
     return idGroups.containsKey(token);
   }
 

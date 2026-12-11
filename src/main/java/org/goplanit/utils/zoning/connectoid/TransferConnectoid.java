@@ -70,7 +70,8 @@ public interface TransferConnectoid extends Connectoid{
    * @param type to use
    * @return result found
    */
-  public default DirectedConnectoidAccessZoneEntry getAsDirectedAccessZoneEntry(Zone accessZone, ZoneConnectoidType type){
+  public default DirectedConnectoidAccessZoneEntry getAsDirectedAccessZoneEntry(
+      Zone accessZone, ZoneConnectoidType type){
     var entry = getAccessZoneEntry(accessZone, type);
     if(entry == null){
       return null;
@@ -130,9 +131,30 @@ public interface TransferConnectoid extends Connectoid{
    */
   public default DirectedConnectoidAccessZoneEntry addAccessLinkSegmentsForZoneAndTypeOf(
       DirectedConnectoidAccessZoneEntry entry, Collection<? extends EdgeSegment> segments, Collection<Mode> modes) {
-    var target = getAsDirectedAccessZoneEntry(entry.getAccessZone(), entry.getType());
+    return addAccessLinkSegmentsForZoneAndTypeOf(entry.getAccessZone(), entry, segments, modes);
+  }
+
+  /**
+   * Add access link segments to this connectoid's entry of the given zone and of the type of the given entry, made with
+   * the given entry's length when this connectoid has none, allowing the given modes, see
+   * {@link #addAccessLinkSegmentsForZoneAndTypeOf(DirectedConnectoidAccessZoneEntry, Collection, Collection)}
+   * <p>
+   * For access a zone gains on a connectoid serving another zone, such as a stop taking the connectoid of a platform
+   * beside its own, its entry then copying the other zone's access link segments.
+   * </p>
+   *
+   * @param zone the segments give access to
+   * @param entry whose type the entry is of and whose length a new entry takes
+   * @param segments to add
+   * @param modes the segments serve, none for every mode
+   * @return this connectoid's entry the segments were added to
+   */
+  public default DirectedConnectoidAccessZoneEntry addAccessLinkSegmentsForZoneAndTypeOf(
+      Zone zone, DirectedConnectoidAccessZoneEntry entry, Collection<? extends EdgeSegment> segments,
+      Collection<Mode> modes) {
+    var target = getAsDirectedAccessZoneEntry(zone, entry.getType());
     if (target == null) {
-      target = createDirectedAccessZoneEntry(entry.getAccessZone(), entry.getType());
+      target = createDirectedAccessZoneEntry(zone, entry.getType());
       entry.getLengthKm().ifPresent(target::setLengthKm);
       modes.forEach(target::addExplicitAllowedMode);
     } else if (target.hasExplicitlyAllowedModes()) {

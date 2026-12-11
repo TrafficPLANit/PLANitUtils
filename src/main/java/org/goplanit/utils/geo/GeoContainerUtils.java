@@ -8,6 +8,7 @@ import org.goplanit.utils.zoning.TransferZones;
 import org.goplanit.utils.zoning.Zone;
 import org.goplanit.utils.zoning.Zones;
 import org.locationtech.jts.geom.Envelope;
+import org.locationtech.jts.geom.Point;
 import org.locationtech.jts.index.quadtree.Quadtree;
 
 import javax.annotation.Nonnull;
@@ -110,6 +111,23 @@ public class GeoContainerUtils {
        return true;
      }
      return false;
+  }
+
+  /**
+   * Query a quad tree populated with zone locations and return all zones within or touching the square of the given
+   * radius around a location, see {@link #queryZoneQuadtree(Quadtree, Envelope)}
+   *
+   * @param spatialContainer to query
+   * @param location to search around, in the CRS of the geo tools and the quad tree
+   * @param searchRadiusMeters the square's half side
+   * @param geoTools of the location's CRS
+   * @return found matches
+   * @param <T> concrete zone type
+   */
+  public static <T extends Zone> Collection<T> queryZoneQuadtree(
+      Quadtree spatialContainer, Point location, double searchRadiusMeters, PlanitJtsCrsUtils geoTools) {
+    return queryZoneQuadtree(
+        spatialContainer, geoTools.createBoundingBox(location.getX(), location.getY(), searchRadiusMeters));
   }
 
   /**
