@@ -68,13 +68,13 @@ public interface TollRoad extends ExternalIdAble, ManagedId, Serializable {
   /**
    * The modes that pay on the toll road, as given: named, exempted, or not given
    *
-   * @return the priced mode selection
+   * @return the priced mode info
    */
-  public abstract PricedModeSelection getPricedModeSelection();
+  public abstract PricedModeInfo getPricedModeInfo();
 
   /**
    * The modes that pay on the toll road among the modes of its layer: those named, or those paying by default, see
-   * {@link PricedModeSelection#isPricedByDefault(Mode)}, less those exempted. They say who pays, never who may use the
+   * {@link PricedModeInfo#isPricedByDefault(Mode)}, less those exempted. They say who pays, never who may use the
    * road, which its link segments' allowed modes say
    *
    * @param modes the modes to check

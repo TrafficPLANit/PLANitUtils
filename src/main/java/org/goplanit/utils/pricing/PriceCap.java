@@ -2,7 +2,7 @@ package org.goplanit.utils.pricing;
 
 import org.goplanit.utils.id.ExternalIdAble;
 import org.goplanit.utils.id.ManagedId;
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 
 import java.io.Serializable;
 import java.util.List;
@@ -70,9 +70,9 @@ public interface PriceCap extends ExternalIdAble, ManagedId, Serializable {
   /**
    * The modes capped
    *
-   * @return the priced mode selection, unspecified for every mode the schemes charge
+   * @return the priced mode info, by default for every mode the schemes charge
    */
-  public abstract PricedModeSelection getPricedModeSelection();
+  public abstract PricedModeInfo getPricedModeInfo();
 
   /**
    * {@inheritDoc}
@@ -94,7 +94,7 @@ public interface PriceCap extends ExternalIdAble, ManagedId, Serializable {
    * @return true when the cap applies to the mode
    */
   public default boolean appliesTo(Mode mode) {
-    return getPricedModeSelection().appliesTo(mode);
+    return getPricedModeInfo().appliesTo(mode);
   }
 
   /**

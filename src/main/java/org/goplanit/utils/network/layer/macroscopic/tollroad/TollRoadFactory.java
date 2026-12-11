@@ -24,5 +24,5 @@ public interface TollRoadFactory extends ManagedIdEntityFactory<TollRoad> {
    * @param pricedModes the modes that pay on it, as given
    * @return the registered toll road
    */
-  public abstract TollRoad registerNew(List<MacroscopicLinkSegment> linkSegments, PricedModeSelection pricedModes);
+  public abstract TollRoad registerNew(List<MacroscopicLinkSegment> linkSegments, PricedModeInfo pricedModes);
 }

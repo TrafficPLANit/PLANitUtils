@@ -1,6 +1,6 @@
 package org.goplanit.utils.pricing;
 
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 
 import java.io.Serializable;
 import org.goplanit.utils.mode.Mode;
@@ -26,9 +26,9 @@ public interface ModesMinimumPrice extends Serializable {
   /**
    * The modes the minimum is for
    *
-   * @return the priced mode selection, unspecified for every mode the scheme charges
+   * @return the priced mode info, by default for every mode the scheme charges
    */
-  public abstract PricedModeSelection getPricedModeSelection();
+  public abstract PricedModeInfo getPricedModeInfo();
 
   /**
    * Whether the minimum covers a mode its scheme charges: always when its modes are not given, else when it names the
@@ -38,6 +38,6 @@ public interface ModesMinimumPrice extends Serializable {
    * @return true when the minimum applies to the mode
    */
   public default boolean appliesTo(Mode mode) {
-    return getPricedModeSelection().appliesTo(mode);
+    return getPricedModeInfo().appliesTo(mode);
   }
 }

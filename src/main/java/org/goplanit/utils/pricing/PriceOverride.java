@@ -1,6 +1,6 @@
 package org.goplanit.utils.pricing;
 
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 
 import java.io.Serializable;
 import org.goplanit.utils.mode.Mode;
@@ -47,9 +47,9 @@ public interface PriceOverride<P extends PriceRule<P>> extends Serializable {
   /**
    * The modes the override is for, always given by name
    *
-   * @return the priced mode selection
+   * @return the priced mode info
    */
-  public abstract PricedModeSelection getPricedModeOverrides();
+  public abstract PricedModeInfo getPricedModeOverrides();
 
   /**
    * The price rule the override gives, its amounts replacing those of the price rule at that moment

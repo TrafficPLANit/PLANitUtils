@@ -5,7 +5,7 @@ import org.goplanit.utils.id.ManagedId;
 import org.goplanit.utils.mode.Mode;
 import org.goplanit.utils.network.layer.MacroscopicNetworkLayer;
 import org.goplanit.utils.network.layer.macroscopic.MacroscopicLinkSegment;
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 import org.goplanit.utils.network.layer.physical.LinkSegment;
 import org.goplanit.utils.problem.Problems;
 
@@ -65,12 +65,12 @@ public interface PricingScheme extends ExternalIdAble, ManagedId, Serializable {
    * its toll roads, or a mode scheme's layers, price. Kept as given so the scheme is written back as read; ask
    * {@link #getChargedModes()} for the modes it charges
    *
-   * @return the priced mode selection, as given
+   * @return the priced mode info, as given
    */
-  public abstract PricedModeSelection getPricedModeSelection();
+  public abstract PricedModeInfo getPricedModeInfo();
 
   /**
-   * The modes the scheme charges, worked out from its priced mode selection when asked, of the modes its toll roads
+   * The modes the scheme charges, worked out from its priced mode info when asked, of the modes its toll roads
    * price or its layers support, so they follow changes to the network
    *
    * @return unmodifiable set of the modes charged

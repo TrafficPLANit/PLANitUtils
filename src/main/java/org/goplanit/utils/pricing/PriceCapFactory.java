@@ -1,7 +1,7 @@
 package org.goplanit.utils.pricing;
 
 import org.goplanit.utils.id.ManagedIdEntityFactory;
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 
 import java.util.List;
 
@@ -34,5 +34,5 @@ public interface PriceCapFactory extends ManagedIdEntityFactory<PriceCap> {
       Double amountInCurrency,
       Integer activateAboveCount,
       PricingPeriod period,
-      PricedModeSelection modes);
+      PricedModeInfo modes);
 }

@@ -2,7 +2,7 @@ package org.goplanit.utils.pricing;
 
 import org.goplanit.utils.id.ManagedIdEntityFactory;
 import org.goplanit.utils.misc.Pair;
-import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeSelection;
+import org.goplanit.utils.network.layer.macroscopic.tollroad.PricedModeInfo;
 import org.goplanit.utils.problem.Problems;
 
 import java.util.List;
@@ -32,7 +32,7 @@ public interface ModePricingSchemeFactory extends ManagedIdEntityFactory<ModePri
    */
   public abstract Pair<ModePricingScheme, Problems<PricingProblemKind>> registerNew(
       String name,
-      PricedModeSelection modes,
+      PricedModeInfo modes,
       ModePricingSchemeLinkSegmentCoverage pricedLinkSegments,
       List<PricingSchemeSection> sections,
       SchemePricing<StartWithPerKmPriceRule> pricing);

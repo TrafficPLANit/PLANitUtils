@@ -17,13 +17,13 @@ import java.util.stream.Collectors;
  * <p>
  * A toll road, a scheme, a price override, a cap and a minimum each say which modes pay in one of three ways, as the
  * XML gives it: {@code pricedmoderefs="heavygoods"} names them, {@code pricedexemptmoderefs="motorbike"} takes modes
- * out of those paying by default, and neither leaves the default. Holding one selection, made through {@link #named},
- * {@link #exempting} or {@link #unspecified}, means none of them can hold both, and a writer writes back what was
- * given. Which modes that comes to depends on who asks:
+ * out of those paying by default, and neither leaves the default. Holding one priced mode info, made through
+ * {@link #named}, {@link #exempting} or {@link #byDefault}, means none of them can hold both, and a writer writes back
+ * what was given. Which modes that comes to depends on who asks:
  * </p>
  * <pre>
- * var pricedModes = tollRoad.getPricedModeSelection()
- *     .findPricedModesIn(layer.getSupportedModes(), PricedModeSelection::isPricedByDefault);
+ * var pricedModes = tollRoad.getPricedModeInfo()
+ *     .findPricedModesIn(layer.getSupportedModes(), PricedModeInfo::isPricedByDefault);
  * </pre>
  * <p>
  * for a toll road, the layer's modes with the default rule of the toll roads; for a scheme on toll roads, the modes
@@ -32,13 +32,13 @@ import java.util.stream.Collectors;
  *
  * @author markr
  */
-public final class PricedModeSelection implements Serializable {
+public final class PricedModeInfo implements Serializable {
 
   /** generated UID */
   private static final long serialVersionUID = 1L;
 
-  /** the one selection that gives no modes */
-  private static final PricedModeSelection UNSPECIFIED = new PricedModeSelection(List.of(), List.of());
+  /** the one priced mode info naming and exempting no modes */
+  private static final PricedModeInfo BY_DEFAULT = new PricedModeInfo(List.of(), List.of());
 
   /** the modes named, in the order given, empty unless the modes are given by name */
   private final List<Mode> pricedModes;
@@ -52,17 +52,17 @@ public final class PricedModeSelection implements Serializable {
    * @param pricedModes the modes named, empty unless the modes are given by name
    * @param exempted the modes exempted, empty unless the modes are given by exemption
    */
-  private PricedModeSelection(List<Mode> pricedModes, List<Mode> exempted) {
+  private PricedModeInfo(List<Mode> pricedModes, List<Mode> exempted) {
     this.pricedModes = pricedModes;
     this.exemptedModes = exempted;
   }
 
   /**
-   * Whether a mode pays by default where a selection names no modes and is resolved against the modes of a layer or a
-   * network, as for a toll road or a mode scheme: a motorised mode whose use is not public transport, active or
-   * emergency, so private cars, goods vehicles, taxis and ride share are assumed to pay, while buses, trains, bicycles,
-   * pedestrians and ambulances do not. The rule sits on the selection, not on the mode, as being priced is no property
-   * of a mode
+   * Whether a mode pays by default where a priced mode info names no modes and is resolved against the modes of a
+   * layer or a network, as for a toll road or a mode scheme: a motorised mode whose use is not public transport, active
+   * or emergency, so private cars, goods vehicles, taxis and ride share are assumed to pay, while buses, trains,
+   * bicycles, pedestrians and ambulances do not. The rule sits on the priced mode info, not on the mode, as being
+   * priced is no property of a mode
    *
    * @param mode to check
    * @return true when it pays by default
@@ -75,29 +75,29 @@ public final class PricedModeSelection implements Serializable {
    * The modes that pay given by name
    *
    * @param modes named, at least one
-   * @return the selection
+   * @return the priced mode info
    */
-  public static PricedModeSelection named(Collection<? extends Mode> modes) {
-    return new PricedModeSelection(CollectionUtils.copyToNonEmptyList(modes), List.of());
+  public static PricedModeInfo named(Collection<? extends Mode> modes) {
+    return new PricedModeInfo(CollectionUtils.copyToNonEmptyList(modes), List.of());
   }
 
   /**
    * The modes that pay given by exempting modes from those paying by default
    *
    * @param modes exempted, at least one
-   * @return the selection
+   * @return the priced mode info
    */
-  public static PricedModeSelection exempting(Collection<? extends Mode> modes) {
-    return new PricedModeSelection(List.of(), CollectionUtils.copyToNonEmptyList(modes));
+  public static PricedModeInfo exempting(Collection<? extends Mode> modes) {
+    return new PricedModeInfo(List.of(), CollectionUtils.copyToNonEmptyList(modes));
   }
 
   /**
-   * The modes that pay not given, so those paying by default do
+   * The modes that pay left to the default, so those paying by default do
    *
-   * @return the selection
+   * @return the priced mode info
    */
-  public static PricedModeSelection unspecified() {
-    return UNSPECIFIED;
+  public static PricedModeInfo byDefault() {
+    return BY_DEFAULT;
   }
 
   /**
@@ -123,7 +123,7 @@ public final class PricedModeSelection implements Serializable {
    *
    * @return true when neither named nor exempted
    */
-  public boolean isUnspecified() {
+  public boolean isByDefault() {
     return pricedModes.isEmpty() && exemptedModes.isEmpty();
   }
 
@@ -142,8 +142,8 @@ public final class PricedModeSelection implements Serializable {
   }
 
   /**
-   * Whether a part of a scheme with this selection, such as a minimum or a cap, applies to a mode its scheme charges:
-   * always when the modes are not given, when the mode is named, or when it is not exempted, see
+   * Whether a part of a scheme with this priced mode info, such as a minimum or a cap, applies to a mode its scheme
+   * charges: always when the modes are not given, when the mode is named, or when it is not exempted, see
    * {@link #findPricedModesIn} with every charged mode paying by default
    *
    * @param chargedMode a mode the scheme charges
