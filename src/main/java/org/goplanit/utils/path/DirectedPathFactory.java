@@ -9,6 +9,7 @@ import java.util.Deque;
  * 
  * @author markr
  *
+ * @param <T> type of path
  */
 public interface DirectedPathFactory<T extends SimpleDirectedPath> {
 

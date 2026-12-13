@@ -15,6 +15,9 @@ import java.util.function.Predicate;
  * Interface for a directed graph
  * 
  * @author markr
+ * @param <V> type of vertex
+ * @param <E> type of edge
+ * @param <ES> type of edge segment
  */
 public interface UntypedDirectedGraph<V extends DirectedVertex, E extends DirectedEdge, ES extends EdgeSegment>
         extends UntypedGraph<V,E> {

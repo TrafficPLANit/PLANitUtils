@@ -9,21 +9,28 @@ import java.util.Comparator;
  */
 public class Precision {
 
+  /** epsilon of 1e-18 */
   public static final double EPSILON_18 = 0.000000000000000001;
   
+  /** epsilon of 1e-15 */
   public static final double EPSILON_15 = 0.000000000000001;
   
+  /** epsilon of 1e-12 */
   public static final double EPSILON_12 = 0.000000000001;
   
+  /** epsilon of 1e-9 */
   public static final double EPSILON_9 = 0.000000001;
   
   /** the default Epsilon unless indicated otherwise */
   public static final double EPSILON_6 = 0.000001;
   
+  /** epsilon of 1e-3 */
   public static final double EPSILON_3 = 0.001;
 
+  /** epsilon of 1e-2 */
   public static final double EPSILON_2 = 0.01;
 
+  /** epsilon of 1e-1 */
   public static final double EPSILON_1 = 0.1;
 
   /** no tolerance, i.e., 0.0 */
@@ -35,6 +42,10 @@ public class Precision {
    */
   public static final DecimalFormat DEFAULT_DECIMAL_FORMAT = new DecimalFormat("#0.00######");
   
+  /** Default constructor. */
+  public Precision() {
+  }
+
   /** Compare using a custom precision epsilon
    * @param d1 double1
    * @param d2 double2

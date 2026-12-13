@@ -60,6 +60,9 @@ public final class CompiledRelationMapping<T> {
 
   /**
    * Slow path: lookup by key value (O(degree))
+   * @param primaryKey to use
+   * @param secondaryKey to use
+   * @return value, null when absent
    */
   @SuppressWarnings("unchecked")
   public T get(long primaryKey, long secondaryKey) {
@@ -81,6 +84,9 @@ public final class CompiledRelationMapping<T> {
 
   /**
    * Fast path: lookup by precomputed position (O(1))
+   * @param primaryKey to use
+   * @param secondaryKeyLocalIndex local index of the secondary key
+   * @return value, null when absent
    */
   @SuppressWarnings("unchecked")
   public T getByIndex(long primaryKey, int secondaryKeyLocalIndex) {
@@ -95,6 +101,9 @@ public final class CompiledRelationMapping<T> {
 
   /**
    * Optional helper: returns key at position
+   * @param primaryKey to use
+   * @param index local index of the secondary key
+   * @return secondary key, -1 when absent
    */
   public long getSecondaryKeyByIndex(long primaryKey, int index) {
     long[] keys = secondaryKeyIndicesByPrimaryKey[(int) primaryKey];
@@ -106,12 +115,18 @@ public final class CompiledRelationMapping<T> {
     return keys[index];
   }
 
+  /**
+   * Total size (number of primary keys)
+   *
+   * @return size
+   */
   public long size() {
     return size;
   }
 
   /**
    * Creates a deep copy of this CompiledRelationIndex.
+   * @return copy
    */
   @SuppressWarnings("unchecked")
   public CompiledRelationMapping<T> copy() {

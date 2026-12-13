@@ -16,24 +16,42 @@ import java.util.EnumSet;
  */
 public enum PredefinedModeType {
 
+  /** bicycle */
   BICYCLE("bicycle"),
+  /** custom mode, i.e., not one of the predefined modes */
   CUSTOM("custom"), 
+  /** car */
   CAR("car"),
+  /** car share */
   CAR_SHARE("car_share"),
+  /** high occupancy car */
   CAR_HIGH_OCCUPANCY("car_hov"),
+  /** bus */
   BUS("bus"),
+  /** pedestrian */
   PEDESTRIAN("pedestrian"),
+  /** motor bike */
   MOTOR_BIKE("motor_bike"),
+  /** subway */
   SUBWAY("subway"),
+  /** train */
   TRAIN("train"), 
+  /** tram */
   TRAM("tram"),
+  /** light rail */
   LIGHTRAIL("light_rail"),
+  /** ferry */
   FERRY("ferry"),
-  GOODS_VEHICLE("goods"),            /* non-articulated goods vehicle, up to 3.5 tonnes */
-  HEAVY_GOODS_VEHICLE("hgv"),        /* non-articulated goods vehicle, over to 3.5 tonnes */
-  LARGE_HEAVY_GOODS_VEHICLE("lhgv"), /* articulated large truck */
-  TAXI("taxi"),                       /* non-shared payment taxi (likes) */
-  RIDE_SHARE("ride_share");           /* shared payment ride likes (uber, didi, etc.)
+  /** non-articulated goods vehicle, up to 3.5 tonnes */
+  GOODS_VEHICLE("goods"),
+  /** non-articulated goods vehicle, over 3.5 tonnes */
+  HEAVY_GOODS_VEHICLE("hgv"),
+  /** articulated large truck */
+  LARGE_HEAVY_GOODS_VEHICLE("lhgv"),
+  /** non-shared payment taxi (likes) */
+  TAXI("taxi"),
+  /** shared payment ride likes (uber, didi, etc.) */
+  RIDE_SHARE("ride_share");
 
   
   /** string representation of predefined mode type */

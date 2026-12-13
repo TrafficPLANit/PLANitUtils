@@ -26,6 +26,10 @@ public class ResourceUtils {
   /** logger to use */
   private static final Logger LOGGER = Logger.getLogger(ResourceUtils.class.getCanonicalName());
   
+  /** Default constructor. */
+  public ResourceUtils() {
+  }
+
   /** find the resource URL via this class' classloader. The resource location is expected to be a (relative) path with
    * forward slashes. If the provided path contains backward slashes, these will be replaced to avoid issues
    * 

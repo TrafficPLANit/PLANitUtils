@@ -26,6 +26,11 @@ public class RecreatedDirectedGraphEntitiesManagedIdsEvent extends EventImpl imp
     super(EVENT_TYPE, source, new Object[] {managedIdEntities});
   }
 
+  /**
+   * Managed id entities that have been recreated in terms of their ids
+   *
+   * @return managed id entities
+   */
   public ManagedIdEntities<? extends ManagedId> getManagedIdEntities(){
     return (ManagedIdEntities<? extends ManagedId>) getContent()[0];
   }

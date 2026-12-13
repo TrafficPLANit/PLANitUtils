@@ -36,6 +36,10 @@ public class PlanitGraphGeoUtils {
   /** the logger */
   static final Logger LOGGER = Logger.getLogger(PlanitGraphGeoUtils.class.getCanonicalName());
   
+  /** Default constructor. */
+  public PlanitGraphGeoUtils() {
+  }
+
   /** Find the minimum value pair from this map
    * 
    * @param <T> PLANit entity type

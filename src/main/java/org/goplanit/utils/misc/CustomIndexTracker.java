@@ -22,6 +22,10 @@ public class CustomIndexTracker {
   /** track PLANit entities by any single property via this map */
   protected final Map<Class<?>, MapWrapper<?, ?>> entityByIndexTracker = new HashMap<>();
 
+  /** Default constructor. */
+  public CustomIndexTracker() {
+  }
+
   /**
    * Stores an object by its source Id, after checking whether the external Id is a duplicate
    *

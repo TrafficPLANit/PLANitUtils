@@ -56,6 +56,7 @@ public interface Connectoid extends ExternalIdAble, ManagedId, Iterable<Connecto
   /**
    * The entries that can be accessed by this connectoid for a given ZoneConnectoidType
    *
+   * @param type type specifier
    * @return accessible entries filtered by type
    */
   public default Stream<? extends ConnectoidAccessZoneEntry> getAccessZoneEntriesStream(ZoneConnectoidType type){
@@ -67,6 +68,7 @@ public interface Connectoid extends ExternalIdAble, ManagedId, Iterable<Connecto
   /**
    * The entries that can be accessed by this connectoid for given ZoneConnectoidTypes
    *
+   * @param types types specifier
    * @return accessible entries filtered by types
    */
   public default Stream<? extends ConnectoidAccessZoneEntry> getAccessZoneEntriesStream(Set<ZoneConnectoidType> types){
@@ -120,6 +122,7 @@ public interface Connectoid extends ExternalIdAble, ManagedId, Iterable<Connecto
   /** Add a new access zone entry with default properties for a given usage type
    * 
    * @param zone to register as accessible
+   * @param type type specifier
    * @return overwritten zone if any
    */
   public abstract ConnectoidAccessZoneEntry createUndirectedAccessZoneEntry(Zone zone, ZoneConnectoidType type);
@@ -136,6 +139,7 @@ public interface Connectoid extends ExternalIdAble, ManagedId, Iterable<Connecto
    * create undirected entries for all provided access zones
    *
    * @param accessZonesToAdd to add
+   * @param type type specifier
    */
   public default void createUndirectedAccessZoneEntries(
       Collection<? extends Zone> accessZonesToAdd, ZoneConnectoidType type){
@@ -252,6 +256,7 @@ public interface Connectoid extends ExternalIdAble, ManagedId, Iterable<Connecto
    *
    * @param accessZone to check
    * @param modes to check
+   * @param type type specifier
    * @return allowed modes subset (if any)
    */
   public default Collection<Mode> getAllowedModesFrom(
@@ -286,6 +291,7 @@ public interface Connectoid extends ExternalIdAble, ManagedId, Iterable<Connecto
    * Get connectoid length for a given access zone
    *
    * @param accessZone to use
+   * @param type type specifier
    * @return length,if no length or entry exists empty optional is provided
    */
   public default Optional<Double> getLengthKm(Zone accessZone, ZoneConnectoidType type){

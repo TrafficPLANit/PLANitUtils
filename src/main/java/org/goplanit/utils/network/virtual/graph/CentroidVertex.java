@@ -9,8 +9,18 @@ import org.goplanit.utils.zoning.Centroid;
  */
 public interface CentroidVertex extends DirectedVertex {
 
+  /**
+   * Centroid this vertex is the manifestation of
+   *
+   * @return parent centroid
+   */
   public abstract Centroid getParent();
 
+  /**
+   * Set the centroid this vertex is the manifestation of
+   *
+   * @param parent centroid to use
+   */
   public abstract void setParent(Centroid parent);
 
   /**

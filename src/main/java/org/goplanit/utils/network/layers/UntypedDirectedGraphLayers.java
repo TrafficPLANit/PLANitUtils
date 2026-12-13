@@ -8,6 +8,7 @@ import org.goplanit.utils.network.layer.UntypedDirectedGraphLayer;
  * 
  * @author markr
  *
+ * @param <L> type of layer
  */
 public interface UntypedDirectedGraphLayers<L extends UntypedDirectedGraphLayer<?,?,?>> extends TopologicalLayers<L> {
 

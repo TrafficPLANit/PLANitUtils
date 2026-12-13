@@ -18,6 +18,9 @@ import java.util.function.Consumer;
  * access to the id token used by this layer is required
  *
  * @author markr
+ * @param <V> type of vertex
+ * @param <E> type of edge
+ * @param <S> type of edge segment
  */
 public interface UntypedDirectedGraphLayer<V extends DirectedVertex, E extends DirectedEdge, S extends EdgeSegment>
         extends TopologicalLayer {

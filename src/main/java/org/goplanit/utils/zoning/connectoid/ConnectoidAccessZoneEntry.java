@@ -171,11 +171,13 @@ public interface ConnectoidAccessZoneEntry{
 
   /**
    * Shallow clone access zone entry
+   * @return shallow clone
    */
   public abstract ConnectoidAccessZoneEntry shallowClone();
 
   /**
    * Deep clone access zone entry
+   * @return deep clone
    */
   public abstract ConnectoidAccessZoneEntry deepClone();
 

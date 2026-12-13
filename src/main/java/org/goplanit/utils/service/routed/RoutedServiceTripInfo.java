@@ -23,11 +23,13 @@ public interface RoutedServiceTripInfo {
 
   /**
    * Shallow clone trip info
+   * @return shallow clone
    */
   public abstract RoutedServiceTripInfo shallowClone();
 
   /**
    * Deep clone trip info
+   * @return deep clone
    */
   public abstract RoutedServiceTripInfo deepClone();
 

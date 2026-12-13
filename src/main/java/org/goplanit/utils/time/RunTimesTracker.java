@@ -33,24 +33,48 @@ public class RunTimesTracker {
   /** suggested type for tracking run times - general */
   public static final String GENERAL = "general";
 
+  /**
+   * Register a new tracker for the given type
+   *
+   * @param type to use
+   * @return created tracker
+   */
   public RunTimeTracker registerNew(String type){
     var newTracker = RunTimeTracker.of(type);
     trackerByType.put(type, newTracker);
     return newTracker;
   }
 
+  /**
+   * Get the tracker for the given type
+   *
+   * @param type to use
+   * @return tracker, null when absent
+   */
   public RunTimeTracker get(String type){
     return trackerByType.get(type);
   }
 
+  /**
+   * Add time to the tracker of the given type
+   *
+   * @param type to use
+   * @param millis time to add
+   */
   public void addTime(String type, long millis){
     trackerByType.get(type).addTimeInMillis(millis);
   }
 
+  /** Reset all trackers */
   public void reset(){
     trackerByType.forEach( (k,v) -> reset(k));
   }
 
+  /**
+   * Reset the tracker of the given type, if present
+   *
+   * @param type to use
+   */
   public void reset(String type){
     var entry = trackerByType.get(type);
     if(entry != null){
@@ -58,6 +82,11 @@ public class RunTimesTracker {
     }
   }
 
+  /**
+   * Factory method
+   *
+   * @return new tracker
+   */
   public static RunTimesTracker create(){
     return new RunTimesTracker();
   }

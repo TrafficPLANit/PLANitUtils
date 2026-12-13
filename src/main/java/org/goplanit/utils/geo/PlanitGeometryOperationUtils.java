@@ -14,6 +14,10 @@ import java.util.List;
  */
 public class PlanitGeometryOperationUtils {
 
+  /** Default constructor. */
+  public PlanitGeometryOperationUtils() {
+  }
+
   /**
    * Create a copy that is indexed for fast spatial comparisons of type PreparedPolygon
    * @param polygon to prep

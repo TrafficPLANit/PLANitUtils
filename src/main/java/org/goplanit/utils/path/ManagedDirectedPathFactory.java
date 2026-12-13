@@ -9,6 +9,7 @@ import org.goplanit.utils.id.ManagedIdEntityFactory;
  * 
  * @author markr
  *
+ * @param <T> type of path
  */
 public interface ManagedDirectedPathFactory<T extends ManagedDirectedPath> extends ManagedIdEntityFactory<T>, DirectedPathFactory<T>{
 

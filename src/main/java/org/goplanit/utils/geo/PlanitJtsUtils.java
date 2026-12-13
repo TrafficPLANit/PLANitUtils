@@ -53,6 +53,10 @@ public class PlanitJtsUtils {
    * lightweight */
   protected static final GeometryFactory jtsGeometryFactory = JTSFactoryFinder.getGeometryFactory();
    
+  /** Default constructor. */
+  public PlanitJtsUtils() {
+  }
+
   /**
    * Convenience method that wraps the geotools findMathTransform by catching exceptions as well as allowing for a
    * lenient transformer. The systems are taken as they are, easting or longitude first as every system made from a code
@@ -605,6 +609,7 @@ public class PlanitJtsUtils {
    *
    * @param coords The raw coordinate list.
    * @param toleranceEpsilon The maximum allowed gap distance to auto-close.
+   * @return the closed coordinate list
    */
   public static List<Double> makeClosed2DWithinTolerance(List<Double> coords, double toleranceEpsilon) {
     if (coords == null || coords.size() < 6) {

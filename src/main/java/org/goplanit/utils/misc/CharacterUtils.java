@@ -11,6 +11,7 @@ public class CharacterUtils {
   /** a comma ',' */
   public static final Character COMMA = ',';
 
+  /** a colon ':' */
   public static final Character COLON = ':';
   
   /** a space ' ' */
@@ -21,5 +22,9 @@ public class CharacterUtils {
 
   /** tab '\t' */
   public static final Character TAB = '\t';
+
+  /** Default constructor. */
+  public CharacterUtils() {
+  }
 
 }

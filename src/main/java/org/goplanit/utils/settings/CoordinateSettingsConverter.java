@@ -38,6 +38,10 @@ public final class CoordinateSettingsConverter implements SettingsValueConverter
   /** what a coordinate is called in the messages refusing one */
   private static final String COORDINATE = "A coordinate";
 
+  /** Default constructor. */
+  public CoordinateSettingsConverter() {
+  }
+
   /**
    * {@inheritDoc}
    */

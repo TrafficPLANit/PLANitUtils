@@ -10,6 +10,9 @@ import org.goplanit.utils.network.layer.service.ServiceNode;
  * Modifier with additional functionality related to modifications to service network layers
  *
  * @author markr
+ * @param <V> type of service node
+ * @param <E> type of service leg
+ * @param <S> type of service leg segment
  */
 public interface ServiceNetworkLayerModifier<
         V extends ServiceNode,

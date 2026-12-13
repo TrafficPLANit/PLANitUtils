@@ -10,6 +10,7 @@ import java.util.function.BiConsumer;
  * 
  * @author markr
  *
+ * @param <L> type of link
  */
 public interface Links<L extends Link> extends ManagedGraphEntities<L> {
   /* do not derive from DirectedEdges<E> since we require to override the factory method return type. This is only

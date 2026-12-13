@@ -20,6 +20,8 @@ import org.goplanit.utils.misc.Pair;
  * 
  * @author markr
  *
+ * @param <V> type of vertex
+ * @param <E> type of edge
  */
 public interface GraphModifier<V extends Vertex, E extends Edge>
         extends GraphModifierEventProducer, TopologicalModifier{

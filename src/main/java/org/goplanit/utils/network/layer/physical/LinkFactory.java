@@ -6,6 +6,7 @@ import org.goplanit.utils.graph.GraphEntityFactory;
  * 
  * @author markr
  *
+ * @param <L> type of link
  */
 public interface LinkFactory<L extends Link> extends GraphEntityFactory<L>{
  

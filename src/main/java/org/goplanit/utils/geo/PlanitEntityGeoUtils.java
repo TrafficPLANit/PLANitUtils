@@ -13,10 +13,15 @@ import org.locationtech.jts.linearref.LinearLocation;
 import java.util.Collection;
 import java.util.logging.Logger;
 
+/** Utilities for the geometry of PLANit entities such as zones and edges */
 public class PlanitEntityGeoUtils {
 
   /** Logger to use */
   private static final Logger LOGGER = Logger.getLogger(PlanitEntityGeoUtils.class.getCanonicalName());
+
+  /** Default constructor. */
+  public PlanitEntityGeoUtils() {
+  }
 
   /** find the distance from the zone to the coordinate. This method computes the actual distance between any location
    * on any line segment of the outer boundary of the zones (or its centroid if no polygon/linestring is available) and

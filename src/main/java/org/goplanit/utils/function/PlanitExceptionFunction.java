@@ -12,6 +12,13 @@ import org.goplanit.utils.exceptions.PlanItException;
  */
 @FunctionalInterface
 public interface PlanitExceptionFunction<T, R> {
+   /**
+    * Apply this function to the given argument
+    *
+    * @param t function argument
+    * @return function result
+    * @throws PlanItException thrown when error
+    */
    R apply(T t) throws PlanItException;
 }
  

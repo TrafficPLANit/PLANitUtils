@@ -51,6 +51,10 @@ public final class SparseIntRowMatrix {
   /** total of each column over the rows finished */
   private long[] totalByColumn = new long[0];
 
+  /** Default constructor. */
+  public SparseIntRowMatrix() {
+  }
+
   /**
    * Make room for at least the given number of entries, growing by half so adding a row at a time copies rarely
    *

@@ -15,6 +15,10 @@ import java.util.stream.Stream;
  */
 public class StackWalkerUtil {
   
+  /** Default constructor. */
+  public StackWalkerUtil() {
+  }
+
   /** Collect an instance of a stack walker
    * @return stack walker instance
    */

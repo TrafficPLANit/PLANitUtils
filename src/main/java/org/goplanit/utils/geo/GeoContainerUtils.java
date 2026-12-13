@@ -25,6 +25,10 @@ public class GeoContainerUtils {
 
   private static final Logger LOGGER = Logger.getLogger(GeoContainerUtils.class.getCanonicalName());
 
+  /** Default constructor. */
+  public GeoContainerUtils() {
+  }
+
   /**
    * Created quadtree based on transfer zone envelopes as spatial index.
    * Requires PlanitJtsIntersectZoneVisitor to filter out true spatial matches when querying.

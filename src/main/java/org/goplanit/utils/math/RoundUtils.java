@@ -41,6 +41,10 @@ import java.util.function.DoubleSupplier;
  */
 public class RoundUtils {
 
+  /** Default constructor. */
+  public RoundUtils() {
+  }
+
   /**
    * Force a precision on a double by rounding it to a number of decimals
    *

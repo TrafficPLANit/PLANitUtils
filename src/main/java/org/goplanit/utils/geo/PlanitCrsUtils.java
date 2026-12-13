@@ -31,6 +31,10 @@ public class PlanitCrsUtils {
   /** the logger to use */
   private static final Logger LOGGER = Logger.getLogger(PlanitCrsUtils.class.getCanonicalName());
 
+  /** Default constructor. */
+  public PlanitCrsUtils() {
+  }
+
   /**
    * Verify if unit is compatible with a length unit.
    *

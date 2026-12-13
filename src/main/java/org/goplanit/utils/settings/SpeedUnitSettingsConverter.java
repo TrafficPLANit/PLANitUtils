@@ -43,6 +43,10 @@ public final class SpeedUnitSettingsConverter implements SettingsValueConverter<
   /** what a speed unit is called in the messages refusing one */
   private static final String SPEED_UNIT = "A speed unit";
 
+  /** Default constructor. */
+  public SpeedUnitSettingsConverter() {
+  }
+
   /**
    * {@inheritDoc}
    */

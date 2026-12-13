@@ -16,6 +16,7 @@ import org.goplanit.utils.network.layer.NetworkLayer;
  * 
  * @author markr
  *
+ * @param <T> type of network layer
  */
 public interface NetworkLayers<T extends NetworkLayer> extends ManagedIdEntities<T> {
   

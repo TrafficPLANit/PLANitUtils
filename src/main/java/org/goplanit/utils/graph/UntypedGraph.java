@@ -12,6 +12,8 @@ import org.goplanit.utils.id.ManagedId;
  * 
  * @author markr
  *
+ * @param <V> type of vertex
+ * @param <E> type of edge
  */
 public interface UntypedGraph<V extends Vertex, E extends Edge> extends ManagedId {
   

@@ -13,6 +13,7 @@ import org.locationtech.jts.geom.Polygon;
  * 
  * @author markr
  *
+ * @param <T> type of edge
  */
 public class PlanitJtsIntersectEdgeVisitor<T extends Edge> extends PlanitJtsItemVisitor<T>{
 

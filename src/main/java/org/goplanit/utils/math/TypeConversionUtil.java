@@ -75,6 +75,10 @@ public class TypeConversionUtil {
       Short.class, Short.MAX_VALUE,
       Byte.class, Byte.MAX_VALUE);
 
+  /** Default constructor. */
+  public TypeConversionUtil() {
+  }
+
   /**
    * The constant of an enum whose name is exactly the text
    *

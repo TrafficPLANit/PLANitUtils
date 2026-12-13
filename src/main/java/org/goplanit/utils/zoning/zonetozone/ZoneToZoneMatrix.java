@@ -8,6 +8,8 @@ import org.checkerframework.checker.nullness.qual.NonNull;
  * 
  * @author gman6028, markr
  *
+ * @param <T> type of the values
+ * @param <U> type of matrix container used
  */
 public interface ZoneToZoneMatrix<T, U> extends ZoneToZoneData<T> {
 

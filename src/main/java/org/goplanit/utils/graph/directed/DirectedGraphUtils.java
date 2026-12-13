@@ -20,6 +20,10 @@ import java.util.function.Predicate;
  */
 public class DirectedGraphUtils {
 
+  /** Default constructor. */
+  public DirectedGraphUtils() {
+  }
+
   /**
    * Apply the inclusion rules of
    * {@link #identifySubGraphForVertex(UntypedDirectedGraph, DirectedVertex, Predicate, Predicate, boolean)} to a

@@ -22,8 +22,11 @@ public interface ServiceLeg extends DirectedEdge {
    * Types of lengths that can be queries for a service leg based on available underlying physical links
    */
   public enum LengthType {
+    /** maximum length of the underlying physical links */
     MAX,
+    /** minimum length of the underlying physical links */
     MIN,
+    /** average length of the underlying physical links */
     AVERAGE
   }
     

@@ -14,6 +14,9 @@ import org.goplanit.utils.network.virtual.physical.ConnectoidSegment;
  * Virtual network layer consisting of vertices (centroids vertices), connectoid edges and connectoid segments
  *
  * @author markr
+ * @param <V> type of vertex
+ * @param <E> type of connectoid edge
+ * @param <ES> type of connectoid segment
  */
 public interface UntypedVirtualLayer<
         V extends DirectedVertex,
@@ -101,14 +104,29 @@ public interface UntypedVirtualLayer<
     getBannedTurns().clear();
   }
 
+  /**
+   * Check if the layer has any connectoid links
+   *
+   * @return true when present, false otherwise
+   */
   public default boolean hasConnectoidLinks(){
     return getConnectoidLinks()!=null && !getConnectoidLinks().isEmpty();
   }
 
+  /**
+   * Check if the layer has any connectoid segments
+   *
+   * @return true when present, false otherwise
+   */
   public default boolean hasConnectoidSegments(){
     return getConnectoidSegments()!=null && !getConnectoidSegments().isEmpty();
   }
 
+  /**
+   * Check if the layer has any banned turns
+   *
+   * @return true when present, false otherwise
+   */
   public default boolean hasBannedTurns(){
     return getBannedTurns()!=null && !getBannedTurns().isEmpty();
   }

@@ -27,12 +27,16 @@ public class FileUtils {
   /** logger to use */
   private static final Logger LOGGER = Logger.getLogger(FileUtils.class.getCanonicalName());
   
-  /* dor character */
+  /** dot character */
   public static final String DOT = ".";
   
-  /* zip extension without dot */
+  /** zip extension without dot */
   public static final String ZIP = "zip";
   
+  /** Default constructor. */
+  public FileUtils() {
+  }
+
   /** Collect the extension of a file. In case the file is hidden (starts with "." it does not count as extension)
    * 
    * @param file the file to get it from
@@ -42,6 +46,12 @@ public class FileUtils {
     return getExtension(file.getName());
   }
 
+  /**
+   * Collect the extension of a file name. In case the file is hidden (starts with "." it does not count as extension)
+   *
+   * @param fileName the file name to get it from
+   * @return the extension, if it does not exist return empty string
+   */
   public static String getExtension(String fileName) {
     if(fileName.lastIndexOf(DOT) != -1 && fileName.lastIndexOf(DOT) != 0) {
       return fileName.substring(fileName.lastIndexOf(DOT)+1);

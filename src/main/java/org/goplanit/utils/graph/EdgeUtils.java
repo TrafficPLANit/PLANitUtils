@@ -11,6 +11,10 @@ import java.util.function.Function;
  */
 public class EdgeUtils {
 
+  /** Default constructor. */
+  public EdgeUtils() {
+  }
+
   /** Collect shared vertex between two edges if any exists
    * @param edge1 to check
    * @param edge2 to check

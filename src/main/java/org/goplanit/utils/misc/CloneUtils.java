@@ -16,6 +16,10 @@ import java.util.function.UnaryOperator;
  */
 public class CloneUtils {
 
+  /** Default constructor. */
+  public CloneUtils() {
+  }
+
   /** Serialise an object
    * 
    * @param object to serialise

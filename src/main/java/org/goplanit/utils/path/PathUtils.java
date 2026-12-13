@@ -18,6 +18,10 @@ import org.goplanit.utils.network.layer.physical.Node;
  */
 public class PathUtils {
 
+  /** Default constructor. */
+  public PathUtils() {
+  }
+
   /**
    * Returns the path as a String of comma-separated node Ids using the id mapper
    *

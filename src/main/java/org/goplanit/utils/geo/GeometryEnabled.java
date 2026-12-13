@@ -10,6 +10,8 @@ import org.locationtech.jts.geom.Geometry;
 public interface GeometryEnabled {
 
   /**
+   * Check if the entity has a geometry
+   *
    * @return true if the entity has a valid JTS geometry assigned
    */
   default boolean hasGeometry(){
@@ -31,6 +33,7 @@ public interface GeometryEnabled {
 
   /**
    * Natively returns the JTS geometry.
+   * @return the geometry, null when none is assigned
    */
   Geometry getGeometry();
 

@@ -30,9 +30,14 @@ import java.util.logging.Logger;
 
 import static org.goplanit.utils.geo.PlanitGeoDataStoreUtils.findOrCreateFileDataStore;
 
+/** Utilities to parse shape files and their dbf files */
 public class SimpleShapeFileParser {
 
   private static final Logger LOGGER = Logger.getLogger(SimpleShapeFileParser.class.getCanonicalName());
+
+  /** Default constructor. */
+  public SimpleShapeFileParser() {
+  }
 
   /**
    * Experimental to read DBF outside of geotools but with different library to support newer DBF formats.
@@ -190,10 +195,11 @@ public class SimpleShapeFileParser {
       String location, Filter filter, boolean logStats){
 
     var featuresByLayer = new TreeMap<String,  Pair<SimpleFeatureType, List<SimpleFeature>>>();
+    DataStore dataStore = null;
     try {
 
       // Initialize the data store with connection parameters
-      DataStore dataStore = findOrCreateFileDataStore(location);
+      dataStore = findOrCreateFileDataStore(location);
 
       if(logStats) {
         LOGGER.info("Parsing Shapes from: "+ location);
@@ -230,9 +236,6 @@ public class SimpleShapeFileParser {
         // Important: close the iterator
       }
 
-      // Close the data store
-      dataStore.dispose();
-
     }catch (IndexOutOfBoundsException e){
       LOGGER.severe("Error parsing shape file, perhaps dbf is using non-standard field names or format, or read" +
           "from wrong location");
@@ -246,6 +249,11 @@ public class SimpleShapeFileParser {
     } catch(IOException e) {
       e.printStackTrace();
       throw new PlanItRunTimeException("Unable to complete parsing shape file from " + location,e);
+    } finally {
+      // Close the data store, also when parsing failed
+      if(dataStore != null) {
+        dataStore.dispose();
+      }
     }
     return featuresByLayer;
   }

@@ -173,34 +173,74 @@ public class SimpleCsvParser{
 
   // Getter/Setters
 
+  /**
+   * Path of the file to parse
+   *
+   * @return file path
+   */
   public String getFilePath() {
     return filePath;
   }
 
+  /**
+   * Set the path of the file to parse
+   *
+   * @param filePath to use
+   */
   public void setFilePath(String filePath) {
     this.filePath = filePath;
   }
 
+  /**
+   * Separator between the entries of a row
+   *
+   * @return separator
+   */
   public String getSeparator() {
     return separator;
   }
 
+  /**
+   * Set the separator between the entries of a row
+   *
+   * @param separator to use
+   */
   public void setSeparator(String separator) {
     this.separator = separator;
   }
 
+  /**
+   * Check if the first row is a header row
+   *
+   * @return true when it has a header row, false otherwise
+   */
   public boolean hasHeaderRow() {
     return hasHeaderRow;
   }
 
+  /**
+   * Set if the first row is a header row
+   *
+   * @param hasHeaderRow flag to indicate if it has a header row
+   */
   public void setHasHeaderRow(boolean hasHeaderRow) {
     this.hasHeaderRow = hasHeaderRow;
   }
 
+  /**
+   * Check if the first column is a header column
+   *
+   * @return true when it has a header column, false otherwise
+   */
   public boolean hasHeaderColumn() {
     return hasHeaderColumn;
   }
 
+  /**
+   * Set if the first column is a header column
+   *
+   * @param hasHeaderColumn flag to indicate if it has a header col
+   */
   public void setHasHeaderColumn(boolean hasHeaderColumn) {
     this.hasHeaderColumn = hasHeaderColumn;
   }

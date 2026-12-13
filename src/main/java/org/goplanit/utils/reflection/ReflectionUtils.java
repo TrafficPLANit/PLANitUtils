@@ -28,6 +28,10 @@ public class ReflectionUtils {
   
   private static final Logger LOGGER = Logger.getLogger(ReflectionUtils.class.getCanonicalName());
 
+  /** Default constructor. */
+  public ReflectionUtils() {
+  }
+
   /**
    * Given fields get the key value map version based on filter
    * @param <K> key in result map

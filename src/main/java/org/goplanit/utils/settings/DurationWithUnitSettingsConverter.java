@@ -41,6 +41,10 @@ public final class DurationWithUnitSettingsConverter implements SettingsValueCon
   /** what a duration is called in the messages refusing one */
   private static final String DURATION = "A duration";
 
+  /** Default constructor. */
+  public DurationWithUnitSettingsConverter() {
+  }
+
   /**
    * {@inheritDoc}
    */

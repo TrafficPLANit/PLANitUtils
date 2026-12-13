@@ -19,6 +19,10 @@ import java.util.stream.Collectors;
  */
 public class AnnotationUtils {
 
+  /** Default constructor. */
+  public AnnotationUtils() {
+  }
+
   /**
    * Verify if an element carries any of the annotation types given
    *

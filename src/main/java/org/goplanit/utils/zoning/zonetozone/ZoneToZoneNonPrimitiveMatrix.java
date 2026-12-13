@@ -17,6 +17,7 @@ import org.goplanit.utils.zoning.Zones;
  * 
  * @author gman6028m, markr
  *
+ * @param <T> type of the values
  */
 public abstract class ZoneToZoneNonPrimitiveMatrix<T> extends ZoneToZoneMatrixImpl<T, T[][]> {
 

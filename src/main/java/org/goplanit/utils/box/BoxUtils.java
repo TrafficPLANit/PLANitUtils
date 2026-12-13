@@ -11,6 +11,10 @@ import java.util.stream.Collectors;
 public class BoxUtils {
 
   
+  /** Default constructor. */
+  public BoxUtils() {
+  }
+
   /** Convert an integer list to a long list
    * 
    * @param integerList to convert

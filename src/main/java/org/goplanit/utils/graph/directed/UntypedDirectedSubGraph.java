@@ -17,6 +17,9 @@ import java.util.function.Predicate;
  * 
  * @author markr
  *
+ * @param <V> type of vertex
+ * @param <E> type of edge
+ * @param <ES> type of edge segment
  */
 public interface UntypedDirectedSubGraph<V extends DirectedVertex, E extends DirectedEdge, ES extends EdgeSegment>
     extends UntypedSubGraph<V,E> {

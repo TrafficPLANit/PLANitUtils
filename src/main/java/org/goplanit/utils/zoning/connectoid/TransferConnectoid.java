@@ -203,6 +203,7 @@ public interface TransferConnectoid extends Connectoid{
   }
 
   /** Verify if access zones entries exist for given type
+   * @param type type specifier
    * @return true when present, false otherwise
    */
   public default boolean hasAccessZoneEntries(ZoneConnectoidType type) {

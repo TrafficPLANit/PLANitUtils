@@ -9,7 +9,10 @@ package org.goplanit.utils.mode;
  */
 public enum TrackModeType {
 
+  /** road */
   ROAD,
+  /** rail */
   RAIL,
+  /** water */
   WATER
 }

@@ -250,10 +250,20 @@ public final class FourAryMinHeapOpenSet {
     return vertexScores[vertexId];
   }
 
+  /**
+   * Number of entries on the heap
+   *
+   * @return heap size
+   */
   public int getHeapSize(){
     return size;
   }
 
+  /**
+   * Maximum number of entries the heap can hold
+   *
+   * @return maximum heap size
+   */
   public int getMaxHeapSize(){
     return maxHeapSize;
   }

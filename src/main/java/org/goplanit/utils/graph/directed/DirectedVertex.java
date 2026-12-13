@@ -197,8 +197,14 @@ public interface DirectedVertex extends Vertex {
     return (int) IterableUtils.sizeOfUsingLoop(getExitEdgeSegments());
   }
 
+  /**
+   * Create an array of the entry or exit edge segments of this vertex
+   *
+   * @param getEntrySegments when true use entry segments, otherwise exit segments
+   * @return created array
+   */
   public default EdgeSegment[] createEdgeSegmentsAsArray(boolean getEntrySegments){
-    var result = new EdgeSegment[getNumberOfExitEdgeSegments()];
+    var result = new EdgeSegment[getEntrySegments ? getNumberOfEntryEdgeSegments() : getNumberOfExitEdgeSegments()];
     LongAdder index = new LongAdder();
     (getEntrySegments ? getEntryEdgeSegments() : getExitEdgeSegments()).forEach(
             e -> {
@@ -208,10 +214,20 @@ public interface DirectedVertex extends Vertex {
     return result;
   }
 
+  /**
+   * Create an array of the exit edge segments of this vertex
+   *
+   * @return created array
+   */
   public default EdgeSegment[] createExitEdgeSegmentsArray(){
     return createEdgeSegmentsAsArray(false);
   }
 
+  /**
+   * Create an array of the entry edge segments of this vertex
+   *
+   * @return created array
+   */
   public default EdgeSegment[] createEntryEdgeSegmentsArray(){
     return createEdgeSegmentsAsArray(true);
   }

@@ -30,6 +30,10 @@ public class ZipUtils {
   /** logger to use */
   private static final Logger LOGGER = Logger.getLogger(ZipUtils.class.getCanonicalName());
   
+  /** Default constructor. */
+  public ZipUtils() {
+  }
+
   /** Collect the zip input stream for a given zip file (starting point). 
    * Note that invoked needs to close the input stream when done!
    * 

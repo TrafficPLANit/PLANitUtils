@@ -51,6 +51,10 @@ import java.util.function.Predicate;
  */
 public class StronglyConnectedComponents {
 
+  /** Default constructor. */
+  public StronglyConnectedComponents() {
+  }
+
   /**
    * Outcome of a strongly connected component partition.
    * <p>

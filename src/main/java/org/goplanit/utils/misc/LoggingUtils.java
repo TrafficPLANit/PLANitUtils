@@ -22,6 +22,10 @@ public class LoggingUtils {
   /** what a value that is not set logs */
   private static final String NOT_SET = "not set";
 
+  /** Default constructor. */
+  public LoggingUtils() {
+  }
+
   /** Two spaces of indentation per nesting level, none for level 0 or below
    *
    * @param level of nesting

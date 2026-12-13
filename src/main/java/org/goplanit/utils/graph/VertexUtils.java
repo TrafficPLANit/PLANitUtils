@@ -9,6 +9,10 @@ import java.util.function.Function;
  */
 public class VertexUtils {
 
+  /** Default constructor. */
+  public VertexUtils() {
+  }
+
   /**
    * Update the edges of all vertices based on the mapping provided (if any)
    *

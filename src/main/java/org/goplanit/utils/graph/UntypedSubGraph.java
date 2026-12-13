@@ -11,6 +11,8 @@ import java.util.stream.Collectors;
  * 
  * @author markr
  *
+ * @param <V> type of vertex
+ * @param <E> type of edge
  */
 public interface UntypedSubGraph<V extends Vertex, E extends Edge> extends IdAble {
     

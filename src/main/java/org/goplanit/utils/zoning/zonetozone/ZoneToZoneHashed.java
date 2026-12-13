@@ -9,6 +9,7 @@ import org.goplanit.utils.misc.HashUtils;
  * 
  * @author markr
  *
+ * @param <T> type of the values
  */
 public interface ZoneToZoneHashed<T> extends ZoneToZoneData<T> {
 

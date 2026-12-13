@@ -12,6 +12,7 @@ import org.locationtech.jts.index.ItemVisitor;
  * 
  * @author markr
  *
+ * @param <T> type of planit entity
  */
 public abstract class PlanitJtsItemVisitor<T> implements ItemVisitor{
 

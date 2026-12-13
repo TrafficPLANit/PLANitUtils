@@ -64,6 +64,11 @@ public interface RoutedServicesLayers extends ManagedIdEntities<RoutedServicesLa
     return eachLayerEmpty;
   }
 
+  /**
+   * Index the layers by each mode their parent layer supports
+   *
+   * @return layers by mode
+   */
   public default Map<Mode, RoutedServicesLayer> indexLayersByMode() {
     Map<Mode, RoutedServicesLayer> indexedByMode = new HashMap<>();
     forEach( rsLayer ->

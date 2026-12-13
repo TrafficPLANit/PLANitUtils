@@ -71,6 +71,8 @@ public class EventType {
   }  
 
   /**
+   * Name of the event type
+   *
    * @return the event type name
    */
   public String getName(){

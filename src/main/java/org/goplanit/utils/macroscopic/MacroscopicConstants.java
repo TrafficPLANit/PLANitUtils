@@ -1,5 +1,6 @@
 package org.goplanit.utils.macroscopic;
 
+/** Default capacities and speeds for macroscopic link segments */
 public class MacroscopicConstants {
 
   /**
@@ -56,5 +57,9 @@ public class MacroscopicConstants {
    * Default critical speed is 80 km/h
    */
   public static final double DEFAULT_CRITICAL_SPEED = SPEED_80_KMH;
+
+  /** Default constructor. */
+  public MacroscopicConstants() {
+  }
   
 }

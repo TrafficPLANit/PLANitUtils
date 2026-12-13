@@ -11,6 +11,10 @@ import java.util.Deque;
  */
 public class SimpleDirectedPathFactoryImpl implements DirectedPathFactory<SimpleDirectedPath> {
 
+  /** Default constructor. */
+  public SimpleDirectedPathFactoryImpl() {
+  }
+
   /**
    * {@inheritDoc}
    */

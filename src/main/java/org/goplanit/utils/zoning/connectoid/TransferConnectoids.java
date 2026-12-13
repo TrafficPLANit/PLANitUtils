@@ -18,6 +18,7 @@ import java.util.stream.Collectors;
  */
 public interface TransferConnectoids extends Connectoids<TransferConnectoid> {
 
+  /** logger to use */
   public static final Logger LOGGER = Logger.getLogger(TransferConnectoids.class.getCanonicalName());
 
   /**

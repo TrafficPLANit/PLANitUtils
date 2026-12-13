@@ -8,11 +8,17 @@ package org.goplanit.utils.zoning;
  */
 public enum TransferZoneType {
 
+  /** none */
   NONE("none"),
+  /** platform */
   PLATFORM("platform"),
+  /** pole */
   POLE("pole"),
+  /** small station */
   SMALL_STATION("small station"),
+  /** station */
   STATION("station"),
+  /** unknown */
   UNKNOWN("unknown");
   
   

@@ -77,6 +77,12 @@ public interface SimpleDirectedPath extends Iterable<EdgeSegment> {
    */
   public abstract int hashCode();
 
+  /**
+   * Check if the path contains a segment with the given id
+   *
+   * @param id of the segment
+   * @return true when present, false otherwise
+   */
   public default boolean containsLinkSegmentId(long id){
     for(var linkIter = iterator() ; linkIter.hasNext();){
       if(linkIter.next().getId() == id){

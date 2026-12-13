@@ -9,6 +9,10 @@ import java.util.function.Function;
  */
 public class CentroidVertexUtils {
 
+  /** Default constructor. */
+  public CentroidVertexUtils() {
+  }
+
   /**
    * Update the parent edge of all edge segments based on the mapping provided (if any)
    *

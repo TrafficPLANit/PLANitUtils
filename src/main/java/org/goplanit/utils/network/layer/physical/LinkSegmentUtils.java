@@ -27,6 +27,10 @@ import java.util.stream.Collectors;
  */
 public class LinkSegmentUtils {
 
+  /** Default constructor. */
+  public LinkSegmentUtils() {
+  }
+
   /**
    * Find the segments of a group of link segments with an adjacent segment outside the group in a direction, see
    * {@link #findAdjacent}: upstream, where traffic comes into the group, or downstream, where it goes out of it

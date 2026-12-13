@@ -6,6 +6,8 @@ package org.goplanit.utils.graph;
  * functionality without having to cast.
  * 
  * @author markr
+ * @param <V> type of vertex
+ * @param <E> type of edge
  */
 public interface Graph<V extends Vertex, E extends Edge> extends UntypedGraph<V,E> {
     
