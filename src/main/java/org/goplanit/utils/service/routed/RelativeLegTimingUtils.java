@@ -15,6 +15,10 @@ import java.util.stream.IntStream;
  */
 public class RelativeLegTimingUtils {
 
+  /** Default constructor. */
+  public RelativeLegTimingUtils() {
+  }
+
   /**
    * Verify if leg timing is mapped to service network, i.e., its has service nodes that also exist on the service network
    * service nodes AND it has service leg segments that also exist on the service network leg segments

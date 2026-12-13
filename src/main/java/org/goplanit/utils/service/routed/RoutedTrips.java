@@ -11,6 +11,7 @@ import java.util.function.BiConsumer;
  * Base class for routed trips container for some derived type of RoutedTrip (either schedule or frequency based for example).
  * 
  * @author markr
+ * @param <T> type of routed trip
  */
 public interface RoutedTrips<T extends RoutedTrip> extends ManagedIdEntities<T>, Iterable<T> {
 

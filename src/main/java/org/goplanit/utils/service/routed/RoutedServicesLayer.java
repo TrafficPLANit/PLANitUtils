@@ -2,16 +2,19 @@ package org.goplanit.utils.service.routed;
 
 import org.goplanit.utils.id.ExternalIdAble;
 import org.goplanit.utils.id.ManagedId;
+import org.goplanit.utils.misc.IterableUtils;
 import org.goplanit.utils.mode.Mode;
 import org.goplanit.utils.network.layer.ServiceNetworkLayer;
 import org.goplanit.utils.service.routed.modifier.RoutedServicesLayerModifier;
 
 import java.util.Collection;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
- * Interface to reflect a routed services layer which in turn is to be managed by a container class that implements the RoutedServicesLayers interface. A RoutedServiceLayer
- * contains routed services for a given parent service network layer such as for example - but not limited to - bus routes, train lines etc.
+ * Interface to reflect a routed services layer which in turn is to be managed by a container class that implements the
+ * RoutedServicesLayers interface. A RoutedServiceLayer contains routed services for a given parent service network
+ * layer such as for example - but not limited to - bus routes, train lines etc.
  * 
  * @author markr
  *
@@ -59,8 +62,9 @@ public interface RoutedServicesLayer extends ManagedId, ExternalIdAble, Iterable
   public boolean isServicesByModeEmpty(Mode mode);
 
   /**
-   * The services for a given mode available on this layer. If no services are yet available an empty instance is created and registered.
-   * It is expected that each routed service across all modes on the layer has a unique internal id, so internal ids do not restart at zero per mode
+   * The services for a given mode available on this layer. If no services are yet available an empty instance is
+   * created and registered. It is expected that each routed service across all modes on the layer has a unique internal
+   * id, so internal ids do not restart at zero per mode
    * 
    * @param mode to obtain services for
    * @return services by mode, empty instance if none have been registered yet
@@ -82,18 +86,30 @@ public interface RoutedServicesLayer extends ManagedId, ExternalIdAble, Iterable
     return getParentLayer().getSupportedModes();
   }
 
-  /** Collect the modes for which a RoutedModeService entry is available, i.e., for which we expect services to exist rather than potentially support.
-   * this method does not look at the parent layer supported modes, but only at the modes for which a routed services container exists.
+  /** Collect the modes for which a RoutedModeService entry is available, i.e., for which we expect services to exist
+   * rather than potentially support. this method does not look at the parent layer supported modes, but only at the
+   * modes for which a routed services container exists.
    *
    * @return available modes
    */
   public default Collection<Mode> getSupportedModesWithServices(){
-    return getParentLayer().getSupportedModes().stream().filter( m -> !this.isServicesByModeEmpty(m)).collect(Collectors.toList());
+    return getParentLayer().getSupportedModes().stream()
+        .filter( m -> !this.isServicesByModeEmpty(m))
+        .collect(Collectors.toList());
   }
 
   /**
-   * Routed services have an additional modifier options to provided integrated utilities for changing the routed services in
-   * a way that updates all attached managed routed and service network elements involved
+   * Stream the routed services of every mode in this layer
+   *
+   * @return the routed services
+   */
+  public default Stream<RoutedService> streamServices() {
+    return IterableUtils.asStream(this).flatMap(RoutedModeServices::stream);
+  }
+
+  /**
+   * Routed services have an additional modifier options to provided integrated utilities for changing the routed
+   * services in a way that updates all attached managed routed and service network elements involved
    *
    * @return routed services layer modifier
    */

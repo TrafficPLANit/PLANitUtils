@@ -7,6 +7,7 @@ import org.goplanit.utils.network.layer.TopologicalLayer;
  * 
  * @author markr
  *
+ * @param <T> type of topological layer
  */
 public interface TopologicalLayers<T extends TopologicalLayer> extends NetworkLayers<T> {
 

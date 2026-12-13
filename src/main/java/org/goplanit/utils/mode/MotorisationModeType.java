@@ -8,7 +8,9 @@ package org.goplanit.utils.mode;
  */
 public enum MotorisationModeType {
   
+  /** motorised mode */
   MOTORISED,
+  /** non-motorised mode */
   NON_MOTORISED;
 
 }

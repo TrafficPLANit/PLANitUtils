@@ -17,6 +17,13 @@ public class TestOutputDto<A, B, C> {
 
   private final C c;
 
+  /**
+   * Constructor
+   *
+   * @param a first property
+   * @param b second property
+   * @param c third property
+   */
   public TestOutputDto(A a, B b, C c) {
     super();
     this.a = a;
@@ -24,14 +31,29 @@ public class TestOutputDto<A, B, C> {
     this.c = c;
   }
 
+  /**
+   * First property
+   *
+   * @return first property
+   */
   public A getA() {
     return a;
   }
 
+  /**
+   * Second property
+   *
+   * @return second property
+   */
   public B getB() {
     return b;
   }
 
+  /**
+   * Third property
+   *
+   * @return third property
+   */
   public C getC() {
     return c;
   }

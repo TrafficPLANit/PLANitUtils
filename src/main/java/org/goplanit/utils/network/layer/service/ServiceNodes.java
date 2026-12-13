@@ -41,10 +41,22 @@ public interface ServiceNodes extends ManagedGraphEntities<ServiceNode> {
   @Override
   public abstract ServiceNodes deepCloneWithMapping(BiConsumer<ServiceNode, ServiceNode> mapper);
 
+  /**
+   * Check if a service node with the given id exists
+   *
+   * @param serviceNodeId to check
+   * @return true when present, false otherwise
+   */
   public default boolean hasServiceNode(long serviceNodeId){
     return containsKey(serviceNodeId);
   }
 
+  /**
+   * Check if the service node exists in this container
+   *
+   * @param serviceNode to check
+   * @return true when present, false otherwise or when null
+   */
   public default boolean hasServiceNode(ServiceNode serviceNode){
     if(serviceNode == null){
       return false;

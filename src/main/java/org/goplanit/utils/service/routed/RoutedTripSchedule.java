@@ -11,8 +11,9 @@ import org.goplanit.utils.network.layer.physical.LinkSegment;
 import org.goplanit.utils.network.layer.service.ServiceLegSegment;
 
 /**
- * The schedule with on or more departures for a routed service as well as the relative timings of each leg for each departure. Each leg timing is in an ordered position, meaning
- * that the first timing represents the first leg of the routed service and the last leg the final leg etc.
+ * The schedule with on or more departures for a routed service as well as the relative timings of each leg for each
+ * departure. Each leg timing is in an ordered position, meaning that the first timing represents the first leg of the
+ * routed service and the last leg the final leg etc.
  * 
  * @author markr
  *
@@ -53,7 +54,8 @@ public interface RoutedTripSchedule extends RoutedTrip, Iterable<RelativeLegTimi
    * @param dwellTime        at the destination of the leg segment
    * @return the added timing
    */
-  public abstract RelativeLegTiming addRelativeLegSegmentTiming(final ServiceLegSegment parentLegSegment, final LocalTime duration, final LocalTime dwellTime);
+  public abstract RelativeLegTiming addRelativeLegSegmentTiming(
+          final ServiceLegSegment parentLegSegment, final LocalTime duration, final LocalTime dwellTime);
 
   /**
    * Collect a leg timing based on its index
@@ -92,7 +94,7 @@ public interface RoutedTripSchedule extends RoutedTrip, Iterable<RelativeLegTimi
    * Collect the relative leg timings as stream rather than iterable
    * @return stream of relative leg timings
    */
-  public default Stream<RelativeLegTiming> getRelativeLegTimingsAsStream() {
+  public default Stream<RelativeLegTiming> streamRelativeLegTimings() {
     return IterableUtils.asStream(this);
   }
 
@@ -168,7 +170,8 @@ public interface RoutedTripSchedule extends RoutedTrip, Iterable<RelativeLegTimi
       int indexToRemove = iter.next() - indexOffset;
       if(indexToRemove <= prevIndex  || indexToRemove < 0){
         throw new PlanItRunTimeException(
-                String.format("leg timing indices cannot contain duplicates and should be provided in valid ascending order (curr %d, prev %d"), indexToRemove, prevIndex);
+                String.format("leg timing indices cannot contain duplicates and should be provided in " +
+                        "valid ascending order (curr %d, prev %d"), indexToRemove, prevIndex);
       }
       removeLegTiming(indexToRemove);
       ++indexOffset; // each removed entry shifts remaining indices one to the left, account for that

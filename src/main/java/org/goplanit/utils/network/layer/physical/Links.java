@@ -10,6 +10,7 @@ import java.util.function.BiConsumer;
  * 
  * @author markr
  *
+ * @param <L> type of link
  */
 public interface Links<L extends Link> extends ManagedGraphEntities<L> {
   /* do not derive from DirectedEdges<E> since we require to override the factory method return type. This is only
@@ -22,25 +23,25 @@ public interface Links<L extends Link> extends ManagedGraphEntities<L> {
    * {@inheritDoc}
    */
   @Override
-  public abstract LinkFactory getFactory();
+  public abstract LinkFactory<L> getFactory();
 
   /**
    * {@inheritDoc}
    */
   @Override
-  public abstract Links shallowClone();
+  public abstract Links<L> shallowClone();
 
   /**
    * {@inheritDoc}
    */
   @Override
-  public abstract Links deepClone();
+  public abstract Links<L> deepClone();
 
   /**
    * {@inheritDoc}
    */
   @Override
-  public abstract Links deepCloneWithMapping(BiConsumer<L, L> mapper);
+  public abstract Links<L> deepCloneWithMapping(BiConsumer<L, L> mapper);
 
   /**
    * verify if link is present

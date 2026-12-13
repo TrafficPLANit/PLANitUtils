@@ -9,6 +9,10 @@ import java.util.stream.IntStream;
  */
 public class IntegerListUtils {
 
+  /** Default constructor. */
+  public IntegerListUtils() {
+  }
+
   /**
    * extract a sublist of the first consecutive range of integers found in the given list, e.g., without gaps
    * so for 0,2,4,6,7,8,9,10,12 with offset 5, we find ,8,9,10. In case offset is 0, we only get 0 back
@@ -25,7 +29,8 @@ public class IntegerListUtils {
     final int expectedGapBetweenIndexAndIndexValue = intList.get(offsetIndex) - offsetIndex;
     return IntStream.range(offsetIndex, intList.size()).takeWhile( // take while no gap is found
             index -> intList.get(index) - index == expectedGapBetweenIndexAndIndexValue).map(
-            index -> intList.get(index)).boxed().collect(Collectors.toList()); // map indices in to be removed list to its values
+            // map indices in to be removed list to its values
+            intList::get).boxed().collect(Collectors.toList());
   }
 
   /**

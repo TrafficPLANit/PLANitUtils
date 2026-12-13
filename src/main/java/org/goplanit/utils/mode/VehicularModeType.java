@@ -8,7 +8,9 @@ package org.goplanit.utils.mode;
  */
 public enum VehicularModeType {
   
+  /** vehicle based mode */
   VEHICLE,
+  /** mode without vehicle */
   NO_VEHICLE;
 
 }

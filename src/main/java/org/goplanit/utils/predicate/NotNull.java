@@ -9,6 +9,10 @@ import java.util.function.Predicate;
  */
 public class NotNull implements Predicate<Object>{
 
+  /** Default constructor. */
+  public NotNull() {
+  }
+
   /**
    * {@inheritDoc}
    */

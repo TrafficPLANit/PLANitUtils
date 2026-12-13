@@ -8,10 +8,18 @@ package org.goplanit.utils.mode;
  */
 public enum UseOfModeType {
   
+  /** private use */
   PRIVATE,
+  /** goods */
   GOODS,
+  /** public transport */
   PUBLIC,
+  /** ride share */
   RIDE_SHARE,
-  HIGH_OCCUPANCY
-
+  /** taxi */
+  TAXI,
+  /** emergency */
+  EMERGENCY,
+  /** active, e.g., walking or cycling */
+  ACTIVE
 }

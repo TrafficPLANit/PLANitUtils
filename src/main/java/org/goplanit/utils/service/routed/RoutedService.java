@@ -1,5 +1,6 @@
 package org.goplanit.utils.service.routed;
 
+import org.goplanit.utils.csv.CsvUtils;
 import org.goplanit.utils.geo.PlanitJtsUtils;
 import org.goplanit.utils.id.ExternalIdAble;
 import org.goplanit.utils.id.ManagedId;
@@ -11,12 +12,18 @@ import org.locationtech.jts.geom.MultiLineString;
 import java.util.SortedSet;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
-import java.util.stream.Stream;
 
 /**
- * Interface to reflect a routed service. A routed service reflects a route on a service network comprising of one or more legs. A leg comprises one or more physical links on an
- * underlying physical network.
- * 
+ * Interface to reflect a routed service. A routed service reflects a route on a service network comprising of one or
+ * more legs. A leg comprises one or more physical links on an underlying physical network.
+ * <p>
+ * It is what a traveller knows a public transport route by, a name such as 370 with a name description such as
+ * "Balmain to Coogee", together with the trips run on it, each by a schedule or by a frequency. The trips give the
+ * departures an assignment or a simulation needs, and the legs they use give the path each takes through the physical
+ * network. A routed service has one mode, so a bus route and a tram route between the same stops are two routed
+ * services.
+ * </p>
+ *
  * @author markr
  *
  */
@@ -68,9 +75,9 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
   public abstract void setName(String name);
 
   /**
-   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example for a bus the name could be 370 and the nameDescription
-   * "Balmain to Coogee"
-   * 
+   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example
+   * for a bus the name could be 370 and the nameDescription "Balmain to Coogee"
+   *
    * @return nameDescription
    */
   public abstract String getNameDescription();
@@ -84,12 +91,35 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
   }
 
   /**
-   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example for a bus the name could be 370 and the nameDescription
-   * "Balmain to Coogee"
-   * 
+   * Description of the name of the service, usually a short elaboration in addition to the name (number), for example
+   * for a bus the name could be 370 and the nameDescription "Balmain to Coogee"
+   *
    * @param nameDescription to use
    */
   public abstract void setNameDescription(String nameDescription);
+
+  /**
+   * Collect the name and name description joined by a comma, as CSV writes them: the name description always in double
+   * quotes, the name only when it holds a comma, a double quote or a line break, a double quote inside either doubled,
+   * and null in place of a missing one, such as {@code 431,"City Martin Place to Glebe Point"},
+   * {@code null,"Melbourne - Echuca/Moama Via Bendigo or Heathcote"} or {@code 301 Standby Bus,null}.
+   * <p>
+   * It is the one label naming a routed service in full, for an output holding a single name per service, such as a
+   * MATSim transit line. The name alone does not tell apart services sharing it, such as the two bus routes 431 of the
+   * Sydney feed, and some services have only a name description, while the two joined read the same whatever the name
+   * description holds and tell those services apart.
+   * </p>
+   *
+   * @return name and name description joined by a comma
+   */
+  public default String getNameAndNameDescription() {
+    final String separator = ",";
+    final String missing = "null";
+    String name = hasName() ? CsvUtils.encloseInDoubleQuotesIfNeeded(getName(), separator) : missing;
+    String nameDescription =
+        hasNameDescription() ? CsvUtils.encloseInDoubleQuotesEscapingDoubleQuotes(getNameDescription()) : missing;
+    return name + separator + nameDescription;
+  }
 
   /**
    * Description of the service, longer (if at all) and contextual not meant for end user in reality
@@ -99,11 +129,11 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
   public abstract String getServiceDescription();
 
   /**
-   * Verify if routed service has a name description
+   * Verify if routed service has a service description
    * @return true when present and non-empty, false otherwise
    */
   public default boolean hasServiceDescription(){
-    return StringUtils.isNullOrBlank(getServiceDescription());
+    return !StringUtils.isNullOrBlank(getServiceDescription());
   }
 
   /**
@@ -135,17 +165,14 @@ public interface RoutedService extends ManagedId, ExternalIdAble {
    * @return combined geometry of all service leg segments used by the service
    */
   public default MultiLineString extractGeometry(boolean includeScheduledTrips, boolean includeFrequencyBasedTrips){
-    var scheduleTrips = getTripInfo().getScheduleBasedTrips();
-
-    var scheduledLegSegmentStream = scheduleTrips.stream().flatMap( srt -> srt.getRelativeLegTimingsAsStream()).map(
-        rlt -> rlt.getParentLegSegment());
-    var frequencyTripLegSegmentStream = getTripInfo().getFrequencyBasedTrips().stream().flatMap(frt -> frt.getLegSegmentsAsStream());
-
-    /* all unique leg segments */
-    var allLegSegmentStream = Stream.concat(includeScheduledTrips ? scheduledLegSegmentStream : Stream.empty(),
-        includeFrequencyBasedTrips ?frequencyTripLegSegmentStream : Stream.empty()).distinct();
-
-    var legSegmentsAsLineStrings = allLegSegmentStream.map( ls -> ls.getGeometry()).collect(Collectors.toCollection(TreeSet::new));
-    return PlanitJtsUtils.createMultiLineString(legSegmentsAsLineStrings.toArray(new LineString[legSegmentsAsLineStrings.size()]));
+    /* all unique leg segments of the kinds of trip asked for */
+    var legSegmentsAsLineStrings = getTripInfo()
+        .streamLegSegments(
+            trip -> trip instanceof RoutedTripSchedule ? includeScheduledTrips : includeFrequencyBasedTrips)
+        .distinct()
+        .map(ls -> ls.getGeometry())
+        .collect(Collectors.toCollection(TreeSet::new));
+    return PlanitJtsUtils.createMultiLineString(
+        legSegmentsAsLineStrings.toArray(new LineString[legSegmentsAsLineStrings.size()]));
   }
 }

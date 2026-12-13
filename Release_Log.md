@@ -2,6 +2,40 @@
 
 PLANitUtils release log.
 
+## 0.5.0
+
+**Enhancements**
+* [GENERAL] Added Path utilities
+* [GENERAL] Added Math utilities
+* [GENERAL] Added (OD) MultiPath support utilities
+* [GENERAL] Added functionality to CRS, JTS, and GIS utilities
+* [GENERAL] Added unit tests and run time tracker utils
+* [GENERAL] Added directed and acyclic graph utils
+* [GENERAL] Belgium added as country name
+* [GENERAL] Added support for conjugate (inverted) networks
+* [GENERAL] Added support for simple CSV parser utilities + unit test
+* #17 Added a simple shape file parser, with experimental DBF parsing support
+* #18 Added a 4-ary heap implementation, including micro-optimisations
+* #20 Reworked zone connectoids to support separate OD and transfer connectoids, directed and undirected transfer entries, and explicit zone connectoid types
+* #21 Generalised OD data into zone-to-zone data, enabling transfer-zone skims
+* #22 Added banned-movement support at network-layer level, including compact implicit movement indices
+* #24 Added optional gzip output directly from the XML writer
+* #26 Added first-class graph/subgraph utilities and improved iteration performance for registered subgraph entities
+* #27 Added strong-connectivity detection, dangling-subnetwork removal, and vertex removal through layer modifiers
+* [GENERAL] Added direct Cartesian CRS support and automatic axis-inversion handling
+* [GENERAL] Added cross-platform URL handling and URL/resource-path resolution utilities
+
+**Changes**
+* [GENERAL] Moved IdMappers from PLANit core to here
+* [GENERAL] Updated VirtualNetwork structure
+* [GENERAL] Updated to more recent geotools version in line with PLANit core and PLANitGeoIO
+
+**Bug fixes**
+* [GENERAL] fix issue in ArrayUtils
+* [GENERAL] Added functionality to CRS, JTS, and GIS utilities
+* [GENERAL] fix issue in setting default critical speed for link segment type
+* [GENERAL] typo in south africa country name fixed
+
 ## 0.4.0
 
 **Enhancements**

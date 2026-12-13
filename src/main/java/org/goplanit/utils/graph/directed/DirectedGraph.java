@@ -8,8 +8,12 @@ import org.goplanit.utils.graph.UntypedDirectedGraph;
  * functionality without having to cast.
  * 
  * @author markr
+ * @param <V> type of vertex
+ * @param <E> type of edge
+ * @param <ES> type of edge segment
  */
-public interface DirectedGraph<V extends DirectedVertex, E extends DirectedEdge, ES extends EdgeSegment> extends UntypedDirectedGraph<V,E,ES> {
+public interface DirectedGraph<V extends DirectedVertex, E extends DirectedEdge, ES extends EdgeSegment>
+        extends UntypedDirectedGraph<V,E,ES> {
 
     
 }

@@ -13,8 +13,10 @@ import java.util.Set;
  * 
  * @author markr
  *
+ * @param <L> type of physical layer
  */
-public interface UntypedPhysicalNetworkLayers<L extends UntypedPhysicalLayer<?,?,?>> extends UntypedDirectedGraphLayers<L> {
+public interface UntypedPhysicalNetworkLayers<L extends UntypedPhysicalLayer<?,?,?>>
+        extends UntypedDirectedGraphLayers<L> {
   
   /**
    * Number of nodes across all layers
