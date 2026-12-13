@@ -12,6 +12,7 @@ import org.goplanit.utils.network.virtual.physical.ConnectoidSegment;
  * Untyped Virtual network consisting of single layer since currently we only support a single layer for virtual networks
  *
  * @author markr
+ * @param <L> type of virtual layer
  */
 public interface UntypedVirtualNetwork<L extends
         UntypedVirtualLayer<? extends DirectedVertex,? extends ConnectoidDirectedEdge,? extends ConnectoidSegment>> {

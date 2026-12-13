@@ -13,6 +13,7 @@ public interface Unit {
   
   // single unit
   
+  /** predefined NONE unit, i.e., no unit */
   public static final Unit NONE = Unit.of(UnitType.NONE);  
   
   /**

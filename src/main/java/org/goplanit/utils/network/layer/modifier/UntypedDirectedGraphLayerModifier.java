@@ -19,6 +19,9 @@ import java.util.function.Predicate;
  * removing subnetworks (subgraphs)
  *
  * @author markr
+ * @param <V> type of vertex
+ * @param <E> type of edge
+ * @param <S> type of edge segment
  */
 public interface UntypedDirectedGraphLayerModifier<
         V extends DirectedVertex,
@@ -37,7 +40,7 @@ public interface UntypedDirectedGraphLayerModifier<
    *                        it is considered part of the subnetwork being considered. When always testing positive there
    *                        is effectively no restriction on the edge segments and all are considered
    * @see #removeDanglingSubnetworks(Integer, Integer, boolean, boolean, Predicate, Connectivity) applies
-   *      {@link Connectivity#STRONG}, so infrastructure that cannot be both entered and left counts as a
+   *      {@code Connectivity#STRONG}, so infrastructure that cannot be both entered and left counts as a
    *      subnetwork of its own
    */
   public abstract void removeDanglingSubnetworks(

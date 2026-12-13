@@ -25,14 +25,21 @@ import org.goplanit.utils.misc.Pair;
  */
 public class IdMappingUtils {
 
+  /** Maps an instance to its PLANit internal id as string, null for null */
   public static final Function<ExternalIdAble, String> ID_TO_STRING_MAPPING =
       (instance) -> instance!=null ? Long.toString(instance.getId()) : null;
 
+  /** Maps an instance to its xml id, null for null */
   public static final Function<ExternalIdAble, String> XML_ID_TO_STRING_MAPPING =
       (instance) -> instance!=null ? instance.getXmlId() : null;
 
+  /** Maps an instance to its external id, null for null */
   public static final Function<ExternalIdAble, String> EXTERNAL_ID_TO_STRING_MAPPING =
       (instance) -> instance!=null ? instance.getExternalId() : null;
+
+  /** Default constructor. */
+  public IdMappingUtils() {
+  }
 
   /**
    * create an explicit newly created function that takes a class that extends {@link ExternalIdAble} and generate

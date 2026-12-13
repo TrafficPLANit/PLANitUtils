@@ -49,6 +49,10 @@ import java.util.stream.IntStream;
  */
 public class HilbertCurveUtils {
 
+  /** Default constructor. */
+  public HilbertCurveUtils() {
+  }
+
   /**
    * The cell a value falls in along one side of the grid, cells being of equal length. A value at the side's far end
    * falls in the last cell, and a side of no length has its first cell only

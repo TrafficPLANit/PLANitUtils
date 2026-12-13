@@ -8,8 +8,11 @@ package org.goplanit.utils.event;
  */
 public enum EventListenerPriority {
 
+  /** highest priority, invoked first */
   HIGH,
+  /** regular priority */
   REGULAR,
+  /** lowest priority, invoked last */
   LOW;
   
   /** Verify if the priority is the lowest priority available

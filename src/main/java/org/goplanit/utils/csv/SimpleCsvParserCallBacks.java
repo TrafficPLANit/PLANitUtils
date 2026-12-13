@@ -1,5 +1,6 @@
 package org.goplanit.utils.csv;
 
+/** Callbacks invoked by {@link SimpleCsvParser} while it parses a CSV */
 public interface SimpleCsvParserCallBacks {
 
   /**

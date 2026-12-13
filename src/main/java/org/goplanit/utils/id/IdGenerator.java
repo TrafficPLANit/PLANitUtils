@@ -25,6 +25,10 @@ public final class IdGenerator {
   /** track unique id's per group and specific class */
   private static Map<IdGroupingToken, LocalIdGenerator> idGroups = new HashMap<IdGroupingToken,LocalIdGenerator>();
    
+  /** Default constructor. */
+  public IdGenerator() {
+  }
+
   /**
    * Create new idGenerators for this group such that we track unique id's within
    * this group

@@ -13,6 +13,8 @@ import org.goplanit.utils.zoning.Zones;
  * 
  * @author gman6028, markr
  *
+ * @param <T> type of the values
+ * @param <U> type of matrix container used
  */
 public abstract class ZoneToZoneMatrixImpl<T, U> extends ZoneToZoneDataImpl<T> implements ZoneToZoneMatrix<T, U> {
 

@@ -3,7 +3,6 @@ package org.goplanit.utils.misc;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.resource.ResourceUtils;
 
-import java.io.File;
 import java.net.MalformedURLException;
 import java.net.URI;
 import java.net.URL;
@@ -27,6 +26,10 @@ public class UrlUtils {
   public static final String PROTOCOL_FILE = "file";
 
   
+  /** Default constructor. */
+  public UrlUtils() {
+  }
+
   /** Test if URL is local, i.e. a local file or directory 
    * 
    * @param url to verify
@@ -62,8 +65,12 @@ public class UrlUtils {
    * @return true when local, false otherwise
    */
   public static boolean isLocalDirectory(URL url) {
-      return isLocal(url) && new File(url.getFile()).isDirectory();
-  }  
+    if(!isLocal(url)) {
+      return false;
+    }
+    Path localPath = asLocalPath(url);
+    return localPath != null && localPath.toFile().isDirectory();
+  }
   
   /** Test if URL is a local file
    * 

@@ -17,6 +17,10 @@ public class TimePeriodUtils {
   /** the logger */
   private static final Logger LOGGER = Logger.getLogger(TimePeriodUtils.class.getCanonicalName());
 
+  /** Default constructor. */
+  public TimePeriodUtils() {
+  }
+
   /**
    * custom comparator not by id but based on the start time and when equal duration
    * 

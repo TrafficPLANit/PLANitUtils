@@ -15,6 +15,7 @@ import org.goplanit.utils.zoning.Zones;
  */
 public abstract class ZoneToZoneDataImpl<T> extends IdAbleImpl implements ZoneToZoneData<T> {
 
+  /** class of the data stored for each cell */
   protected Class<T> dataClass;
 
   /**

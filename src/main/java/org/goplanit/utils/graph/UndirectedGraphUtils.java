@@ -19,6 +19,10 @@ import java.util.function.Predicate;
 public class UndirectedGraphUtils {
 
 
+  /** Default constructor. */
+  public UndirectedGraphUtils() {
+  }
+
   /**
    * Number of vertices registered under id token used by reference graph
    * @param referenceGraph to use
@@ -59,6 +63,8 @@ public class UndirectedGraphUtils {
    *               Use strict when the result drives removal, so entities still referenced by the retained graph
    *               are not part of it; use lenient when the result is used to identify connectivity.
    * @return subgraph of all vertices and edges in the subnetwork connected to passed in reference vertex
+   * @param <V> type of vertex
+   * @param <E> type of edge
    */
   public static <V extends Vertex, E extends Edge> UntypedSubGraph<V,E> identifySubGraphForVertex(
       UntypedGraph<V,E> referenceGraph,

@@ -34,6 +34,10 @@ import java.util.function.Predicate;
  */
 public class BreadthFirstSearch {
 
+  /** Default constructor. */
+  public BreadthFirstSearch() {
+  }
+
   /**
    * Perform a breadth-first search from a starting vertex in a given direction with conditions on:
    * <ul>

@@ -22,6 +22,7 @@ import org.goplanit.utils.reflection.ReflectionUtils;
  *
  * @author markr
  *
+ * @param <T> type of the instance being configured
  */
 public class Configurator<T> {
 

@@ -7,6 +7,10 @@ import java.util.function.Function;
  */
 public class DirectedEdgeUtils {
 
+  /** Default constructor. */
+  public DirectedEdgeUtils() {
+  }
+
   /**
    * Update the edge segments of all directed edge based on the mapping provided (if any)
    *

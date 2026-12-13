@@ -15,6 +15,10 @@ import java.util.stream.StreamSupport;
  */
 public class IterableUtils {
 
+  /** Default constructor. */
+  public IterableUtils() {
+  }
+
   /**
    * As non-parallel stream
    *

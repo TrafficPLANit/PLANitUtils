@@ -17,6 +17,7 @@ import java.util.logging.Logger;
  *
  * @param <V> type of vertex
  * @param <E> type of edge
+ * @param <ES> type of edge segment
  */
 public class UntypedDirectedSubGraphImpl<V extends DirectedVertex, E extends DirectedEdge, ES extends EdgeSegment>
     extends UntypedSubGraphImpl<V,E> implements UntypedDirectedSubGraph<V, E, ES> {

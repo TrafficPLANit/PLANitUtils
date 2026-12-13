@@ -16,6 +16,10 @@ import java.util.List;
  */
 public class RoutedTripFrequencyUtils {
 
+  /** Default constructor. */
+  public RoutedTripFrequencyUtils() {
+  }
+
   /**
    * Verify if all the routed frequency's leg segments are mapped to the service network, i.e., its service leg segments and their service nodes
    * also exist on the service network containers. Can be used to identify invalidated routed trip frequensies in

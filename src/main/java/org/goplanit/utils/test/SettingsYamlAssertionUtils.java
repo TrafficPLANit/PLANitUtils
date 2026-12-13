@@ -45,6 +45,10 @@ public final class SettingsYamlAssertionUtils {
    */
   private static final Pattern OUTPUT_DIRECTORY_LINE = Pattern.compile("^(outputDirectory|\\w+OutputDirectory): (.+)$");
 
+  /** Default constructor. */
+  public SettingsYamlAssertionUtils() {
+  }
+
   /**
    * Verify the lines of a file written are those expected
    *

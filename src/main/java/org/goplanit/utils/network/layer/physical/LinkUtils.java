@@ -16,6 +16,10 @@ import java.util.function.Predicate;
  */
 public class LinkUtils {
 
+  /** Default constructor. */
+  public LinkUtils() {
+  }
+
   /**
    * Verify whether a link has a segment, in either direction, that meets the condition. A link with a segment in one
    * direction only is checked on that segment.

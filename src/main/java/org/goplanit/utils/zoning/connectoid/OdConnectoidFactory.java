@@ -40,6 +40,7 @@ public interface OdConnectoidFactory extends ManagedIdEntityFactory<OdConnectoid
    * 
    * @param accessZone to use
    * @param accessNode to use
+   * @param type type specifier
    * @return created undirected connectoid
    */
   public default OdConnectoid registerNewWithUndirectedEntry(Zone accessZone, Node accessNode, ZoneConnectoidType type){

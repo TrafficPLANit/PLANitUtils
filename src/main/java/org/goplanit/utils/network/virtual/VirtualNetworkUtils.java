@@ -19,6 +19,10 @@ import java.util.stream.Collectors;
  */
 public class VirtualNetworkUtils {
 
+  /** Default constructor. */
+  public VirtualNetworkUtils() {
+  }
+
   /**
    * Create an inverted mapping from the centroid vertices on the conjugate nodes' original underlying
    * so the conjugate node can be collected based on such a centroid vertex

@@ -71,11 +71,15 @@ public interface CumulativePoint extends Serializable {
   boolean isEarlierOrEqual(CumulativePoint otherCumulativePoint, double timeInSecondsEpsilon);
 
   /**
+   * Reference time in seconds of this point
+   *
    * @return the referenceTimeInSeconds
    */
   double getReferenceTimeInSeconds();
 
   /**
+   * Cumulative count of this point
+   *
    * @return the cumulativeCount
    */
   double getCumulativeCount();

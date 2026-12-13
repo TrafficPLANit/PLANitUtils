@@ -17,6 +17,10 @@ import java.util.stream.StreamSupport;
  */
 public class IteratorUtils {
 
+  /** Default constructor. */
+  public IteratorUtils() {
+  }
+
   /**
    * Get iterable from iterator
    *

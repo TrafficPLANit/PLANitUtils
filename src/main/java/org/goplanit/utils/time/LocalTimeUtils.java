@@ -12,8 +12,12 @@ public class LocalTimeUtils {
   /** the time of each second of the day, made on first use, so the times of a demand share few objects */
   private static final LocalTime[] TIME_BY_SECOND_OF_DAY = new LocalTime[(int) TimeUnit.DAYS.toSeconds(1)];
 
-  // 86400 = total seconds i the day
+  /** total seconds in the day, 86400 */
   public static final long SECONDS_IN_DAY = TimeUnit.DAYS.toSeconds(1);
+
+  /** Default constructor. */
+  public LocalTimeUtils() {
+  }
 
   /**
    * Create gregorian calendar from time only, supplementing date to now and default time zone

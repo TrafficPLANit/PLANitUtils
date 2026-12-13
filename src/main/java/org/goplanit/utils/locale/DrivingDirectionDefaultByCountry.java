@@ -16,6 +16,10 @@ public class DrivingDirectionDefaultByCountry {
    */
   protected static Set<String> leftHandDriveCountries = new HashSet<String>();
   
+  /** Default constructor. */
+  public DrivingDirectionDefaultByCountry() {
+  }
+
   /**
    * initialise all left hand drive countries 
    */

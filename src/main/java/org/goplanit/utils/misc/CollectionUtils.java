@@ -20,6 +20,10 @@ import java.util.stream.LongStream;
  */
 public class CollectionUtils {
 
+  /** Default constructor. */
+  public CollectionUtils() {
+  }
+
   /**
    * Verify if collection is null or empty
    *

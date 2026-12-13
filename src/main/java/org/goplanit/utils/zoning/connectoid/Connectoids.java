@@ -16,6 +16,7 @@ import java.util.function.BiConsumer;
  * 
  * @author markr
  *
+ * @param <T> type of connectoid
  */
 public interface Connectoids<T extends Connectoid> extends ManagedIdEntities<T>, ZoningModifierListener{
 

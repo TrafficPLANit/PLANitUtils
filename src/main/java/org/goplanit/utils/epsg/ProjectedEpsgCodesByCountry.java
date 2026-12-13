@@ -40,6 +40,10 @@ public class ProjectedEpsgCodesByCountry {
   /** mapping of country names to expected most commonly used EPSG code */
   protected static final HashMap<String, String> countryToEpsgCodes = new HashMap<String, String>();
   
+  /** Default constructor. */
+  public ProjectedEpsgCodesByCountry() {
+  }
+
   /** add a mapping to the register
    * 
    * @param countryName to use
@@ -69,6 +73,12 @@ public class ProjectedEpsgCodesByCountry {
     return countryToEpsgCodes.get(countryName);
   }
 
+  /**
+   * Check if an EPSG code is defined for the country name
+   *
+   * @param countryName to use
+   * @return true when defined, false otherwise
+   */
   public static boolean hasEpsgDefined(String countryName) {
     return countryToEpsgCodes.containsKey(countryName);
   }

@@ -25,6 +25,10 @@ public class UriUtils {
   /** fileuri scheme */
   private static final String FILE_SCHEME = "file";    
   
+  /** Default constructor. */
+  public UriUtils() {
+  }
+
   /** Collect working directory as URI
    * 
    * @return URI of working directory

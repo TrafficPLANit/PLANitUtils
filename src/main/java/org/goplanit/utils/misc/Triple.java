@@ -186,6 +186,8 @@ public class Triple<A, B, C> {
   }
 
   /**
+   * Collect the earliest entry that is non-null
+   *
    * @return earliest entry (first before second) that is nonNull, when both are null, null is returned
    */
   public Object getEarliestNonNull() {
@@ -250,14 +252,29 @@ public class Triple<A, B, C> {
     return !firstNotNull() && !secondNotNull() && !thirdNotNull();
   }
 
+  /**
+   * First and second entries as a pair
+   *
+   * @return created pair
+   */
   public Pair<A,B> asPairFirstSecond() {
     return Pair.of(first, second);
   }
 
+  /**
+   * Second and third entries as a pair
+   *
+   * @return created pair
+   */
   public Pair<B,C> asPairSecondThird() {
     return Pair.of(second, third);
   }
 
+  /**
+   * First and third entries as a pair
+   *
+   * @return created pair
+   */
   public Pair<A,C> asPairFirstThird() {
     return Pair.of(first, third);
   }

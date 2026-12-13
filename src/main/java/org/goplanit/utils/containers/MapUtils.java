@@ -15,6 +15,10 @@ import java.util.stream.Collectors;
  */
 public class MapUtils {
 
+  /** Default constructor. */
+  public MapUtils() {
+  }
+
   /**
    * Invert map
    *

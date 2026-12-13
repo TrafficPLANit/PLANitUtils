@@ -11,6 +11,12 @@ import org.goplanit.utils.exceptions.PlanItException;
  */
 @FunctionalInterface
 public interface PlanitExceptionConsumer<T> {
+   /**
+    * Consume the given argument
+    *
+    * @param t to consume
+    * @throws PlanItException thrown when error
+    */
    void accept(T t) throws PlanItException;
 }
  

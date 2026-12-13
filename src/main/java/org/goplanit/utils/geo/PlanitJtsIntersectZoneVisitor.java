@@ -14,6 +14,7 @@ import org.locationtech.jts.geom.Polygon;
  * 
  * @author markr
  *
+ * @param <T> type of zone
  */
 public class PlanitJtsIntersectZoneVisitor<T extends Zone> extends PlanitJtsItemVisitor<T>{
 

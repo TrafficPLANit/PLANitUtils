@@ -18,6 +18,10 @@ public class EdgeSegmentUtils {
 
   private static final Logger LOGGER = Logger.getLogger(EdgeSegmentUtils.class.getCanonicalName());
 
+  /** Default constructor. */
+  public EdgeSegmentUtils() {
+  }
+
   /**
    * Update the parent edge of all edge segments based on the mapping provided (if any)
    *

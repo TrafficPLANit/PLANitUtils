@@ -10,6 +10,9 @@ import org.goplanit.utils.network.layer.UntypedDirectedGraphLayer;
  * Physical topological Network consisting of nodes, links and link segments 
  *
  * @author markr
+ * @param <N> type of node
+ * @param <L> type of link
+ * @param <LS> type of link segment
  */
 public interface UntypedPhysicalLayer<N extends Node, L extends Link, LS extends LinkSegment>
         extends UntypedDirectedGraphLayer<N, L, LS> {

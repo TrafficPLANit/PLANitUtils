@@ -19,9 +19,14 @@ import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+/** Utilities to find or create geotools data stores for files */
 public class PlanitGeoDataStoreUtils {
 
   private static final Logger LOGGER = Logger.getLogger(SimpleShapeFileParser.class.getCanonicalName());
+
+  /** Default constructor. */
+  public PlanitGeoDataStoreUtils() {
+  }
 
   /**
    * Create a data store for a database based type, e.g., geopackage. The "dbtype" param gives the type of database:

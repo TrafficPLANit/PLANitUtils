@@ -32,6 +32,10 @@ import java.util.function.Predicate;
  */
 public class DepthFirstSearch {
 
+  /** Default constructor. */
+  public DepthFirstSearch() {
+  }
+
   /** an item whose next items are still being explored, with an iterator over the next items not looked at yet */
   private static class ItemBeingExplored<T> {
     private final T item;

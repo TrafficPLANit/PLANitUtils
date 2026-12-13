@@ -32,6 +32,10 @@ public class PlanitXmlWriterUtils {
   /** xml versin 1.0 string */
   public static final String XML_V1= "1.0";
   
+  /** Default constructor. */
+  public PlanitXmlWriterUtils() {
+  }
+
   /**
    * create an XML stream writer for the given path
    * @param xmlFilePath to create the writer for

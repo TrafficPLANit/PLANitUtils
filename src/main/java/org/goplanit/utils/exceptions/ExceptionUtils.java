@@ -15,6 +15,10 @@ package org.goplanit.utils.exceptions;
  */
 public class ExceptionUtils {
 
+  /** Default constructor. */
+  public ExceptionUtils() {
+  }
+
   /**
    * Throw an {@link IllegalArgumentException} when the condition holds. The message arguments are worked out whether
    * or not it holds, so each must be safe to work out when nothing is refused

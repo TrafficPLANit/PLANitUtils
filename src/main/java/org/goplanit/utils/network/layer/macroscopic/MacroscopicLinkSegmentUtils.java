@@ -14,6 +14,10 @@ import java.util.function.Predicate;
  */
 public class MacroscopicLinkSegmentUtils {
 
+  /** Default constructor. */
+  public MacroscopicLinkSegmentUtils() {
+  }
+
   /**
    * Verify whether a link segment belongs exclusively to the network of a single track type, i.e. every mode it
    * grants access to propagates over that track type.

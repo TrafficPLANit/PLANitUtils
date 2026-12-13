@@ -24,6 +24,7 @@ public interface TransferZone extends Zone {
 
   /**
    * Get the id class for id generation
+   * @return id class
    */
   public static Class<TransferZone> getTransferZoneIdClass() {
     return TRANSFER_ZONE_ID_CLASS;

@@ -30,6 +30,10 @@ import java.util.function.Predicate;
  */
 public class ConnectivityAssessment {
 
+  /** Default constructor. */
+  public ConnectivityAssessment() {
+  }
+
   /**
    * Outcome of a connectivity assessment, in memory rather than logged so that callers can act on it as well as
    * report it.

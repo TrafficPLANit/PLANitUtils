@@ -20,6 +20,10 @@ public class ArgumentParser {
   /** logger to use */
   private static final Logger LOGGER = Logger.getLogger(ArgumentParser.class.getCanonicalName());
 
+  /** Default constructor. */
+  public ArgumentParser() {
+  }
+
   /**
    * The logger
    * 

@@ -13,6 +13,10 @@ import java.util.function.Function;
  */
 public class ExternalIdAbleUtils {
 
+  /** Default constructor. */
+  public ExternalIdAbleUtils() {
+  }
+
   /**
    * Based on a pair of XMLids construct a combined XML id. In case entry of pair is null, inject "N/A"
    *

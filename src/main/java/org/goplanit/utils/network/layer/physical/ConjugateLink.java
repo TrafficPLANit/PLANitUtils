@@ -90,6 +90,12 @@ public interface ConjugateLink extends ConjugateDirectedEdge, Link {
     return hasEdgeSegmentBa();
   }
 
+  /**
+   * Collect the conjugate link segments of this link
+   *
+   * @param <LS> type of conjugate link segment
+   * @return conjugate link segments
+   */
   @SuppressWarnings("unchecked")
   public default <LS extends ConjugateLinkSegment> Collection<LS> getConjugateLinkSegments(){
     return (Collection<LS>) getEdgeSegments();

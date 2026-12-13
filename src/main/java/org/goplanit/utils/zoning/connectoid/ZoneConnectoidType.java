@@ -15,6 +15,7 @@ import java.util.Set;
 public enum ZoneConnectoidType {
   /** none */
   NONE("none"),
+  /** traveller access and egress */
   ZONE_ACCESS_EGRESS("access_egress"),
   /** traveller access */
   ZONE_ACCESS("access"),

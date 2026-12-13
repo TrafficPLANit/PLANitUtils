@@ -32,6 +32,10 @@ public final class Problems<K extends Enum<K>> {
   /** the problems found, in the order found */
   private final List<Problem<K>> problems = new ArrayList<>();
 
+  /** Default constructor. */
+  public Problems() {
+  }
+
   /**
    * Record a problem
    *

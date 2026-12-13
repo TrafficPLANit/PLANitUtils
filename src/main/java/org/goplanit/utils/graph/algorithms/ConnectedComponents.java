@@ -32,6 +32,10 @@ import java.util.function.Predicate;
  */
 public class ConnectedComponents {
 
+  /** Default constructor. */
+  public ConnectedComponents() {
+  }
+
   /**
    * Determine the connected components within the given scope.
    *

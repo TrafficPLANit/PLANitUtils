@@ -10,6 +10,10 @@ import org.goplanit.utils.service.routed.RoutedServicesLayer;
  */
 public class ServiceLegSegmentUtils {
 
+  /** Default constructor. */
+  public ServiceLegSegmentUtils() {
+  }
+
   /**
    * Verify if service leg segment is present in the service network layer, i.e., it is present on the service network containers., and its nodes
    * are present on the service node contains.

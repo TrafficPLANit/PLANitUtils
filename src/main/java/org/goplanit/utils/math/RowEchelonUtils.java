@@ -35,6 +35,10 @@ import java.util.Arrays;
  */
 public class RowEchelonUtils {
 
+  /** Default constructor. */
+  public RowEchelonUtils() {
+  }
+
   /**
    * Bring a matrix to row echelon form by Gaussian elimination with partial pivoting, in place: per column, the row with
    * the largest value without sign, among the rows below the pivots so far, becomes the next pivot row, and the column

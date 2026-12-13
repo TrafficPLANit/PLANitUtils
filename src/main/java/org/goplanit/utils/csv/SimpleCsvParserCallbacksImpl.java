@@ -15,6 +15,10 @@ public class SimpleCsvParserCallbacksImpl implements SimpleCsvParserCallBacks{
   private List<String> headerColumn = null;
   private  List<String[]> content = new ArrayList<>(100);
 
+  /** Default constructor. */
+  public SimpleCsvParserCallbacksImpl() {
+  }
+
   @Override
   public void numColumnsCallback(int numColumns) {
 
@@ -40,14 +44,29 @@ public class SimpleCsvParserCallbacksImpl implements SimpleCsvParserCallBacks{
     content.add(contentRow);
   }
 
+  /**
+   * Header row parsed, null when there is none
+   *
+   * @return header row
+   */
   public String[] getParsedHeaderRow() {
     return headerRow;
   }
 
+  /**
+   * Header column entries parsed, null when there are none
+   *
+   * @return header column entries
+   */
   public List<String> getParsedHeaderColumn() {
     return headerColumn;
   }
 
+  /**
+   * Content rows parsed, excluding header row and header column
+   *
+   * @return content rows
+   */
   public List<String[]> getParsedContent() {
     return content;
   }

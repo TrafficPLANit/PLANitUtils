@@ -19,6 +19,10 @@ public class ArrayUtils {
   /** logger to use */
   private static final Logger LOGGER = Logger.getLogger(ArrayUtils.class.getCanonicalName());
 
+  /** Default constructor. */
+  public ArrayUtils() {
+  }
+
   /**
    * Find first index of an object in the array if its is present using a simple sequential search
    *

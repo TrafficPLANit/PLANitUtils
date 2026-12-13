@@ -20,6 +20,7 @@ import org.ojalgo.array.Array2D;
  *
  * @author gman6028, markr
  *
+ * @param <T> type of the values
  */
 public abstract class ZoneToZonePrimitiveMatrix<T extends Number> extends ZoneToZoneMatrixImpl<T, Array2D<T>> {
 

@@ -48,6 +48,10 @@ public final class PolygonSettingsConverter implements SettingsValueConverter<Po
   /** the edges a box is given by, each once */
   private static final Set<String> EDGES = Set.of(WEST, EAST, SOUTH, NORTH);
 
+  /** Default constructor. */
+  public PolygonSettingsConverter() {
+  }
+
   /**
    * The polygon of a box, by its edges in degrees
    *

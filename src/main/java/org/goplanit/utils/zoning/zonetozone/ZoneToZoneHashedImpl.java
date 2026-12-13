@@ -16,6 +16,7 @@ import org.goplanit.utils.zoning.Zones;
  *
  * @author markr
  *
+ * @param <T> type of the values
  */
 public class ZoneToZoneHashedImpl<T> extends ZoneToZoneDataImpl<T> implements ZoneToZoneHashed<T> {
 

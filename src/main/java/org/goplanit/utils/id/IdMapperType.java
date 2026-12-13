@@ -17,6 +17,11 @@ import java.util.function.Function;
  */
 public enum IdMapperType {
 
-  XML, ID, EXTERNAL_ID
+  /** use xml id */
+  XML,
+  /** use the PLANit internal id */
+  ID,
+  /** use the planit external id */
+  EXTERNAL_ID
 
 }

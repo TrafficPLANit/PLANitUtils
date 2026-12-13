@@ -15,6 +15,10 @@ public class LocaleUtils {
   /** store mapping from full name to iso2 code */
   protected static  final Map<String, String> countries2ISO = new HashMap<String, String>();
   
+  /** Default constructor. */
+  public LocaleUtils() {
+  }
+
   /* populate countries2ISO for English locale */
   static {
     for (String iso : Locale.getISOCountries()) {

@@ -11,6 +11,10 @@ import java.util.function.Function;
  */
 public class TransferZoneGroupUtils {
 
+  /** Default constructor. */
+  public TransferZoneGroupUtils() {
+  }
+
   /**
    * Update the transfer zones of all transfer zone groups based on the mapping provided (if any)
    *

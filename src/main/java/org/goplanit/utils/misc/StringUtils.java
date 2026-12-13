@@ -17,6 +17,10 @@ import java.util.stream.Collectors;
  */
 public class StringUtils {
 
+  /** Default constructor. */
+  public StringUtils() {
+  }
+
   /**
    * Create string ot use in String.format of form "0numPadding%d"
    * @param numPadding to apply
