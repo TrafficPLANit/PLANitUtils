@@ -357,7 +357,7 @@ public class FileUtils {
       Files.createDirectories(outputDir);
       return Files.exists(outputDir);
     } catch (IOException e) {
-      LOGGER.warning("Unable to create directory" + outputDirectory);
+      LOGGER.warning("Unable to create directory " + outputDirectory);
     }
     return false;
   }

@@ -14,6 +14,7 @@ import javax.xml.stream.XMLStreamWriter;
 import org.goplanit.utils.exceptions.PlanItException;
 import org.goplanit.utils.exceptions.PlanItRunTimeException;
 import org.goplanit.utils.misc.Pair;
+import org.goplanit.utils.misc.FileUtils;
 
 /**
  * Utilities for creating and using basic Java xml writers
@@ -51,12 +52,11 @@ public class PlanitXmlWriterUtils {
     Path absoluteXmlPath = correctedPath.toAbsolutePath();
         
     /* create dir if not present */
-    File directory = absoluteDirectoryPath.toFile();
-    if(!directory.exists()) {      
-      if(!directory.mkdirs()) {
-        throw new PlanItRunTimeException(String.format("Unable to create Xml writer output directory %s",
-            directory));
-      }      
+    try {
+      FileUtils.createParentDirectories(absoluteXmlPath);
+    } catch (IOException e) {
+      throw new PlanItRunTimeException(String.format("Unable to create Xml writer output directory %s",
+          absoluteDirectoryPath), e);
     }
     
     /* create writer */
