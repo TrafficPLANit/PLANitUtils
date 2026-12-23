@@ -140,29 +140,30 @@ public final class SettingsYamlAssertionUtils {
   }
 
   /**
-   * Settings at their defaults write the file of the global defaults, with every key, and so do settings made from
-   * that file
+   * Settings at their defaults write their full defaults file, with every key at its global default, and so do
+   * settings made from that file. It is written as one file, every nested settings with its keys inline, as the full
+   * defaults files shipped with each converter are, so the file holds every key and names no other file
    *
    * @param fromYaml makes the settings from sources
    * @param atDefaults the settings at their defaults
-   * @param globalDefaultsFile expected to be written
+   * @param defaultsFile the full defaults file expected to be written
    * @param folder to write the files to
    * @throws IOException when a file cannot be written or read
    * @throws AssertionError when a file written differs
    */
   public static void assertFileWrittenBySettingsAtTheirDefaults(
       Function<List<SettingsSource>, ? extends YamlWriteSettingsSupport> fromYaml, YamlWriteSettingsSupport atDefaults,
-      Path globalDefaultsFile, Path folder) throws IOException {
-    var expectedLines = Files.readAllLines(globalDefaultsFile);
+      Path defaultsFile, Path folder) throws IOException {
+    var expectedLines = Files.readAllLines(defaultsFile);
 
-    var atDefaultsFile = folder.resolve("at_defaults").resolve(globalDefaultsFile.getFileName());
-    atDefaults.writeToYamlFile(atDefaultsFile, SettingsFileContentType.ALL_KEYS, true);
-    assertLinesWritten(expectedLines, atDefaultsFile, "Every key at its default", globalDefaultsFile);
+    var atDefaultsFile = folder.resolve("at_defaults").resolve(defaultsFile.getFileName());
+    atDefaults.writeToYamlFile(atDefaultsFile, SettingsFileContentType.ALL_KEYS, true, false, true);
+    assertLinesWritten(expectedLines, atDefaultsFile, "Every key at its default", defaultsFile);
 
-    var madeAgain = fromYaml.apply(List.of(SettingsSource.ofFile(globalDefaultsFile)));
-    var madeAgainFile = folder.resolve("made_again").resolve(globalDefaultsFile.getFileName());
-    madeAgain.writeToYamlFile(madeAgainFile, SettingsFileContentType.ALL_KEYS, true);
-    assertLinesWritten(expectedLines, madeAgainFile, "Every key, of settings made from the file", globalDefaultsFile);
+    var madeAgain = fromYaml.apply(List.of(SettingsSource.ofFile(defaultsFile)));
+    var madeAgainFile = folder.resolve("made_again").resolve(defaultsFile.getFileName());
+    madeAgain.writeToYamlFile(madeAgainFile, SettingsFileContentType.ALL_KEYS, true, false, true);
+    assertLinesWritten(expectedLines, madeAgainFile, "Every key, of settings made from the file", defaultsFile);
   }
 
   /**

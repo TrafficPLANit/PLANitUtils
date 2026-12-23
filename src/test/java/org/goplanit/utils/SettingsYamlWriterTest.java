@@ -201,8 +201,8 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
   /**
    * With descriptions, each section starts with its description and each key has its description above it, with what
    * it does when it is not a plain replace and the values of an enum it takes; keys and sections go by level, under a
-   * heading per level, and by name within a level; a key with no value is commented out at its depth; and the
-   * {@code +} and {@code -} forms of a list are left out, as the whole list is written
+   * heading per level, and by name within a level; a key with no value is commented out at its depth; a key with former
+   * names gives them; and the {@code +} and {@code -} forms of a list are left out, as the whole list is written
    */
   @Test
   public void testAllKeysWithDescriptions() {
@@ -245,6 +245,7 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
         + "  lanesOverrides:\n"
         + "    12: {value: {backward: 1, forward: 2}, reason: imagery}\n"
         + "  # A distance in metres\n"
+        + "  # Former names: maximumReachInMeters\n"
         + "  maximumReachMeters: 40.0\n"
         + "  # A whole or decimal number\n"
         + "  # threshold:\n"
@@ -621,6 +622,108 @@ public class SettingsYamlWriterTest extends SettingsTestFixtures {
     assertEquals("own", readBack.getNetwork().getName());
     assertEquals(new TestRange(1, 5), readBack.getNetwork().getRange());
     assertEquals(new TestRange(1, 5), readBack.getTransport().getRange());
+  }
+
+  /**
+   * Settings holding nested settings, written as one file, give each nested settings' keys under its key, as their own
+   * file would hold them without the header, name no other file, and the file read back gives the same settings
+   */
+  @Test
+  public void testNestedSettingsWrittenAsOneFile() throws IOException {
+    var settings = new TestFlatHolderSettings();
+    settings.getNetwork().setOutputDirectory("out");
+    settings.getNetwork().setRemoveDangling(false);
+    var file = tempDir.resolve("run/holder.yaml");
+    new SettingsYamlWriter(FLAT_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, false, file, true)
+        .write();
+    assertEquals("planitFlatTestSettings: 1\nnetwork:\n  outputDirectory: out\n  fileName: default.xml\n"
+        + "  removeDangling: false\nzoning:\n  outputDirectory: default\n  fileName: default.xml\n",
+        Files.readString(file));
+    assertFalse(Files.exists(file.resolveSibling("holder_network.yaml")));
+
+    var readBack = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class, SettingsSource.ofFile(file));
+    assertEquals("out", readBack.getNetwork().getOutputDirectory());
+    assertFalse(readBack.getNetwork().isRemoveDangling());
+    assertEquals(new TestFlatSettings().getFileName(), readBack.getZoning().getFileName());
+  }
+
+  /**
+   * Written as one file with descriptions, each key giving nested settings starts with its description, followed by
+   * the headings and descriptions of the keys of the nested settings, and the file read back gives the same settings
+   */
+  @Test
+  public void testNestedSettingsWrittenAsOneFileWithDescriptions() throws IOException {
+    var settings = new TestFlatHolderSettings();
+    var file = tempDir.resolve("holder.yaml");
+    new SettingsYamlWriter(FLAT_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, true, false, file, true)
+        .write();
+    var text = Files.readString(file);
+    assertTrue(text.contains("network:\n  # The settings file of the nested network settings\n  # --- standard ---\n"),
+        text);
+    assertFalse(text.contains("holder_"), text);
+    var readBack = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderSettings.class, SettingsSource.ofFile(file));
+    assertEquals(settings.getNetwork().getFileName(), readBack.getNetwork().getFileName());
+  }
+
+  /**
+   * Nested settings giving a schema of another header, written as one file, give their keys under their key, written
+   * by that schema's converters, and the file read back gives the same settings
+   */
+  @Test
+  public void testNestedSettingsOfAnotherHeaderWrittenAsOneFile() throws IOException {
+    var settings = new TestFlatHolderOfValueTypeSettings();
+    settings.getValueTypes().setTimePeriodDuration(DurationWithUnit.of(30, Unit.MINUTE));
+    var file = tempDir.resolve("run/holder.yaml");
+    new SettingsYamlWriter(FLAT_TEST_SCHEMA, settings, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false,
+        false, file, true).write();
+    assertEquals("planitFlatTestSettings: 1\nvalueTypes:\n  timePeriodDuration: {value: 30.0, unit: MINUTE}\n",
+        Files.readString(file));
+    assertFalse(Files.exists(file.resolveSibling("holder_valueTypes.yaml")));
+
+    var readBack =
+        createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderOfValueTypeSettings.class, SettingsSource.ofFile(file));
+    assertEquals(DurationWithUnit.of(30, Unit.MINUTE), readBack.getValueTypes().getTimePeriodDuration());
+  }
+
+  /**
+   * Nested settings giving a schema of another header that fill a section of it, written as one file, give under their
+   * key the keys of a file of their own below its header, its top level and its section, and the file read back gives
+   * the same settings
+   */
+  @Test
+  public void testNestedSettingsOfAnotherHeaderFillingASectionWrittenAsOneFile() throws IOException {
+    var settings = new TestFlatHolderOfSectionSettings();
+    settings.getNetwork().setRange(new TestRange(1, 5));
+    settings.getNetwork().setName("inline");
+    var file = tempDir.resolve("run/holder.yaml");
+    new SettingsYamlWriter(FLAT_TEST_SCHEMA, settings, SettingsFileContentType.KEYS_DIFFERING_FROM_DEFAULTS, false,
+        false, file, true).write();
+    assertEquals("planitFlatTestSettings: 1\nnetwork:\n  range: {min: 1, max: 5}\n  network:\n    name: inline\n",
+        Files.readString(file));
+    assertFalse(Files.exists(file.resolveSibling("holder_network.yaml")));
+
+    var readBack =
+        createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderOfSectionSettings.class, SettingsSource.ofFile(file));
+    assertEquals(new TestRange(1, 5), readBack.getNetwork().getRange());
+    assertEquals("inline", readBack.getNetwork().getName());
+  }
+
+  /**
+   * Nested settings filling a section that differ at the top level cannot be written as one file, as they take the
+   * keys at its top level: the writer refuses rather than lose a value; agreeing, they are written as one file
+   */
+  @Test
+  public void testNestedSettingsDifferingAtTheTopLevelRefusedAsOneFile() {
+    var settings = new TestTopLevelIntermodalSettings();
+    settings.getNetwork().setRange(new TestRange(1, 5));
+    var file = tempDir.resolve("intermodal.yaml");
+    assertThrows(IllegalStateException.class, () -> new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings,
+        SettingsFileContentType.ALL_KEYS, false, false, file, true));
+
+    settings.getTransport().setRange(new TestRange(1, 5));
+    var text = new SettingsYamlWriter(TOP_LEVEL_TEST_SCHEMA, settings, SettingsFileContentType.ALL_KEYS, false, false,
+        file, true).toString();
+    assertFalse(text.contains("intermodal_"), text);
   }
 
   /**

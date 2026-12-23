@@ -361,6 +361,20 @@ inputSource: travel_zones
 
 So the same file also serves the other converter's reader on its own.
 
+Their keys can also be given inline, as a file of their own holds them below its header: its top-level keys and its
+sections. Nested settings of the same converter, such as those of an intermodal reader, take only their section's keys
+inline, as the file holding them gives the keys at the top level; nested settings of another converter take the
+top-level keys too, as nothing else gives them:
+
+```yaml
+planitExampleReaderSettings: 1
+inputSource: city_demands.txt
+demands:
+  network:
+    inputSource: travel_zones
+  zoning: other_reader_travel_zones.yaml
+```
+
 ## 7. Writing settings out
 
 Settings implementing `YamlWriteSettingsSupport` write themselves to a file:
@@ -400,6 +414,20 @@ also the order nested sections apply in when read.
 Intermodal settings are written as one file when every nested settings has the same top-level values: the shared keys
 once at the top, each nested settings' keys inline. Otherwise each nested settings gets a file of its own next to the
 intermodal file, named after it and the key, such as `zoning: intermodal_zoning.yaml` in `intermodal.yaml`.
+
+Written as one file, a fifth argument `true`, every nested settings gives its keys inline, so the file holds every key
+and names no other file:
+
+```java
+settings.writeToYamlFile(Path.of("defaults.yaml"), SettingsFileContentType.ALL_KEYS, true, false, true);
+```
+
+Nested settings of another converter then give their keys inline as a file of their own holds them (section 6). Nested
+settings of the same converter that differ from the others at the top level cannot be written as one file, as the file
+has one top level: the writer throws rather than lose a value. Each converter's full defaults files are written this
+way (section 9).
+
+A key renamed gets a last line `# Former names: ...` in its description, the names in its `formerKeys`, still read.
 
 ## 8. Keeping the keys on a class of their own
 
@@ -448,16 +476,20 @@ assertEquals(List.of(), SettingsCoverage.findYamlKeyedSplitProblems(YAML_KEYED_C
 
 The last check is for converters with YAML keyed classes (section 8).
 
-**A settings files test** compares settings with kept files, two for each kind of settings, in
-`src/test/resources/settings`:
+**A settings files test** compares settings with kept files, two for each kind of settings:
 
-- `..._every_key_not_default.yaml`: every key at a value other than its default;
-- `..._global_defaults.yaml`: new settings written with descriptions and defaults.
+- `..._every_key_not_default.yaml`, in `src/test/resources/settings`: every key at a value other than its default;
+- `..._defaults.yaml`, the full defaults file, in `src/main/resources/settings/defaults/converter/reader` or `writer`,
+  so it ships in the jar: new settings written with every key, with descriptions, as one file. There is one for each
+  reader and writer settings file the converter takes, the intermodal ones included, named after the converter and
+  the reader or writer, such as `osm_network_reader_defaults.yaml` or `planit_io_intermodal_writer_defaults.yaml`. The
+  PLANit website's settings reference is made from them.
 
 `SettingsYamlAssertionUtils`, shipped in PLANitUtils' main code for every converter's tests, does the comparing:
 
 - `assertFileWrittenAgainBySettingsMadeFromIt`: settings made from a file write the same file again;
-- `assertFileWrittenBySettingsAtTheirDefaults`: new settings write the defaults file;
+- `assertFileWrittenBySettingsAtTheirDefaults`: new settings write the full defaults file, as one file, and so do
+  settings made from it;
 - `assertResetGivesSettingsAsMadeNew`: `reset()` gives settings equal to new ones;
 - `assertThrowsSettingsProblems` and `assertThrowsOneSettingsProblem`: a mistake in a file gives the problems expected,
   checked by their kind and the path of the key, never by the message text.
@@ -488,8 +520,9 @@ is on purpose: the kept files show every change to a converter's files in the di
 4. Add the schema holder class, and a static `createFromYaml` on each section class.
 5. With an intermodal reader or writer: its class fills `intermodal`, with `@NestedSettingsKey` on each getter of
    nested settings.
-6. Add the coverage test, the settings files test and the kept files.
-7. Add a "Settings files" section to the converter's README.
+6. Add the coverage test, the settings files test and the kept files, a full defaults file for each reader and writer
+   settings file, the intermodal ones included.
+7. Add a "Settings files" section to the converter's README, listing the full defaults files.
 
 ## Where to read more
 

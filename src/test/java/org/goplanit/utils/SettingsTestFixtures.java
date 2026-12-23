@@ -629,9 +629,13 @@ public abstract class SettingsTestFixtures {
     }
   }
 
-  /** Settings of the section {@code network} of the top level test sources, made for a country or without */
+  /**
+   * Settings of the section {@code network} of the top level test sources, made for a country or without. They give
+   * their schema, so settings of another header holding them read and write them with it
+   */
   @SettingsSection(key = "network", level = SettingsKeyLevel.STANDARD, description = "Settings of the network")
-  public static final class TestTopLevelNetworkSettings extends TestTopLevelKeyedSettings {
+  public static final class TestTopLevelNetworkSettings extends TestTopLevelKeyedSettings
+      implements YamlWriteSettingsSupport {
 
     /** a text */
     private String name = "default";
@@ -657,6 +661,12 @@ public abstract class SettingsTestFixtures {
     @SettingsWrite(key = "name", level = SettingsKeyLevel.STANDARD, description = "A text")
     public void setName(String name) {
       this.name = name;
+    }
+
+    /** @return the schema of the top level test sources */
+    @Override
+    public SettingsSchema getSettingsSchema() {
+      return TOP_LEVEL_TEST_SCHEMA;
     }
   }
 
@@ -1047,6 +1057,23 @@ public abstract class SettingsTestFixtures {
         description = "The settings file of the nested value type settings, of their own header")
     public TestValueTypeSettings getValueTypes() {
       return valueTypes;
+    }
+  }
+
+  /**
+   * Flat settings holding nested settings of another header that fill a section and take a key at their top level, the
+   * network settings of the top level test sources, as ActivitySim's reader settings hold a PLANit reader's
+   */
+  public static final class TestFlatHolderOfSectionSettings extends TestFlatSettings {
+
+    /** the nested network settings, of the top level test sources */
+    private final TestTopLevelNetworkSettings network = new TestTopLevelNetworkSettings();
+
+    /** @return the nested network settings */
+    @NestedSettingsKey(key = "network", level = SettingsKeyLevel.STANDARD,
+        description = "The settings of the nested network, of their own header")
+    public TestTopLevelNetworkSettings getNetwork() {
+      return network;
     }
   }
 

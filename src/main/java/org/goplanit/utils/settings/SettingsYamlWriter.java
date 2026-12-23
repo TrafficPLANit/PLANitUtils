@@ -91,6 +91,20 @@ import java.util.stream.Collectors;
  * text of the naming file only. One file is written only when every nested settings shares those values, so no value
  * of one of them is lost.
  * </p>
+ * <p>
+ * Written as one file ({@code oneFile}), as the full defaults files shipped with each converter are, no key names a
+ * file: every nested settings is written under its key with its keys inline, so the file read back gives the same
+ * settings. Nested settings of another header, or filling no section, are written as the keys of a file of their own
+ * without the header, such as {@code network:} followed by {@code inputSource} and the other keys of a PLANit network
+ * reader in a file of ActivitySim settings, as the loader reads them. Nested settings filling a section of the schema
+ * they are read with take the keys at the top level of the file holding them, so they are written inline only when
+ * they share every value at the top level, as above; when they do not, one file cannot hold them, and the writer throws
+ * rather than lose a value.
+ * </p>
+ * <p>
+ * With descriptions, a key with former names, still read with a warning, gives them in its description, such as
+ * {@code # Former names: maximumReachInMeters}, so a file using one can be matched to the key.
+ * </p>
  *
  * @author markr
  */
@@ -146,7 +160,7 @@ public final class SettingsYamlWriter {
 
   /**
    * The lines describing a key: its description, with what it does when it is not a plain replace, the values of an
-   * enum it takes, and its default when one is given
+   * enum it takes, its former names, and its default when one is given
    *
    * @param write the method writing the key
    * @param defaultText the text of the key's default, null to give none
@@ -161,6 +175,9 @@ public final class SettingsYamlWriter {
     var enumClass = findEnumOf(types[types.length - 1]);
     if (enumClass != null) {
       lines.add("Values: " + String.join(", ", StringUtils.toStrings(enumClass.getEnumConstants())));
+    }
+    if (annotation.formerKeys().length > 0) {
+      lines.add("Former names: " + String.join(", ", annotation.formerKeys()));
     }
     if (defaultText != null) {
       lines.add("Default: " + defaultText);
@@ -237,8 +254,13 @@ public final class SettingsYamlWriter {
   /** the file the text is written to, which the files of the nested settings are named after */
   private final Path file;
 
-  /** the YAML written so far */
-  private final SimpleYamlWriter yaml = new SimpleYamlWriter();
+  /**
+   * true to write the settings as one file, every nested settings under its key rather than in a file of its own
+   */
+  private final boolean oneFile;
+
+  /** the YAML written so far, shared with the writers of nested settings written inline */
+  private final SimpleYamlWriter yaml;
 
   /** the writer of the file of each of the nested settings a key names, in the order of the keys */
   private final List<SettingsYamlWriter> nestedSettingsWriters = new ArrayList<>();
@@ -420,8 +442,11 @@ public final class SettingsYamlWriter {
   private boolean isWritten(Object settings, Object defaults, SettingsKeyIndex index, String key) {
     var nestedSettingsGetter = index.findNestedSettingsGetter(key);
     if (nestedSettingsGetter != null) {
-      return !nestedSettingsWrittenInline || hasKeysToWrite(readNestedSectionOf(nestedSettingsGetter, settings),
-          readNestedSectionOf(nestedSettingsGetter, defaults));
+      if (nestedSettingsWrittenInline) {
+        return hasKeysToWrite(readNestedSectionOf(nestedSettingsGetter, settings),
+            readNestedSectionOf(nestedSettingsGetter, defaults));
+      }
+      return !oneFile || hasOwnFileKeysToWrite(readNestedSectionOf(nestedSettingsGetter, settings));
     }
     var sectionGetter = index.findSectionGetter(key);
     if (sectionGetter != null) {
@@ -474,6 +499,48 @@ public final class SettingsYamlWriter {
       }
     }
     return true;
+  }
+
+  /**
+   * Verify whether nested settings, written as a file of their own, would hold more than their header: a value or a
+   * key, or a commented out key with the descriptions
+   *
+   * @param nestedSettings to verify
+   * @return true when they would, false when their file would hold the header only
+   */
+  private boolean hasOwnFileKeysToWrite(Object nestedSettings) {
+    var ownFile = new SettingsYamlWriter(schema.getSchemaOfNestedSettings(nestedSettings), nestedSettings, content,
+        false, false, file, true, new SimpleYamlWriter(), false);
+    return !ownFile.toString().isEmpty();
+  }
+
+  /**
+   * Add a key giving nested settings with their keys inline: under the key, with its description, the keys of the
+   * nested settings as a file of their own would hold them, read with their schema
+   * ({@link SettingsSchema#getSchemaOfNestedSettings(Object)}), without the header, as the loader reads keys given
+   * inline for nested settings filling no section or giving a schema of another header
+   *
+   * @param key giving the nested settings
+   * @param nestedSettingsGetter of the nested settings
+   * @param settings holding the nested settings
+   * @throws IllegalStateException when the nested settings are read with this schema and fill a section of it, as they
+   *     then take the keys at the top level of the file holding them, which do not hold their values
+   */
+  private void addNestedSettingsInline(String key, Method nestedSettingsGetter, Object settings) {
+    var nestedSettings = ReflectionUtils.invoke(nestedSettingsGetter, settings);
+    var nestedSchema = schema.getSchemaOfNestedSettings(nestedSettings);
+    if (nestedSchema == schema && nestedSchema.findSectionKeyOf(nestedSettings.getClass()) != null) {
+      throw new IllegalStateException(String.format("Settings of %s cannot be written as one file: their nested "
+          + "settings %s fill a section, and differ from the others at the top level", settings.getClass().getName(),
+          key));
+    }
+    yaml.startSection(key);
+    if (withDescriptions) {
+      yaml.addComment(nestedSettingsGetter.getAnnotation(NestedSettingsKey.class).description());
+    }
+    new SettingsYamlWriter(nestedSchema, nestedSettings, content, withDescriptions, withDefaultsInDescriptions, file,
+        true, yaml, false);
+    yaml.endSection();
   }
 
   /**
@@ -533,7 +600,8 @@ public final class SettingsYamlWriter {
   /**
    * Add the keys of settings that are written: their keys at the top level, or the keys and nested sections of a
    * section, in writing order, under a heading per level when descriptions are written. A key giving nested settings
-   * names their file, or, with the nested settings written inline, holds their section's keys
+   * names their file, or, with the nested settings written inline, holds their section's keys, or, written as one
+   * file, the keys of their own file
    *
    * @param settings to add the keys of
    * @param defaults fresh settings of the same class to compare with, null to write every key
@@ -555,6 +623,8 @@ public final class SettingsYamlWriter {
       if (nestedSettingsGetter != null && nestedSettingsWrittenInline) {
         addSection(key, nestedSettingsGetter.getAnnotation(NestedSettingsKey.class).description(),
             readNestedSectionOf(nestedSettingsGetter, settings), readNestedSectionOf(nestedSettingsGetter, defaults));
+      } else if (nestedSettingsGetter != null && oneFile) {
+        addNestedSettingsInline(key, nestedSettingsGetter, settings);
       } else if (nestedSettingsGetter != null) {
         addNestedSettingsFile(key, nestedSettingsGetter, settings);
       } else if (sectionGetter == null) {
@@ -596,11 +666,69 @@ public final class SettingsYamlWriter {
       boolean withDescriptions,
       boolean withDefaultsInDescriptions,
       Path file) {
+    this(schema, settings, content, withDescriptions, withDefaultsInDescriptions, file, false);
+  }
+
+  /**
+   * Constructor, writing the YAML text of settings as the constructor above does, as one file when asked for
+   *
+   * @param schema the layout of the text, as the loader reads it
+   * @param settings to write out, as the constructor above takes them
+   * @param content which keys to write
+   * @param withDescriptions true to write the description of each section and key, and a heading per level, as
+   *     comments; false for no comment at all
+   * @param withDefaultsInDescriptions true to give, in the description of each key replacing one value whose value
+   *     differs from its default, that default; only with the descriptions
+   * @param file the file the text is for, which the files of the nested settings are named after and written next to
+   * @param oneFile true to write one file, every nested settings under its key with its keys inline, as the class
+   *     javadoc describes; false to write nested settings not sharing the values at the top level to files of their own
+   * @throws PlanItRunTimeException when a key or value at the top level has no getter marked with {@link SettingsRead}
+   * @throws IllegalStateException when a section to write holds keys with no value only, which YAML cannot keep
+   *     commented out at their depth, or, as one file, when nested settings filling a section differ at the top level
+   */
+  public SettingsYamlWriter(
+      SettingsSchema schema,
+      Object settings,
+      SettingsFileContentType content,
+      boolean withDescriptions,
+      boolean withDefaultsInDescriptions,
+      Path file,
+      boolean oneFile) {
+    this(schema, settings, content, withDescriptions, withDefaultsInDescriptions, file, oneFile,
+        new SimpleYamlWriter(), true);
+  }
+
+  /**
+   * Constructor writing the YAML text of settings into YAML already started, with or without the header: the whole
+   * file, or the keys of nested settings written inline under the key giving them
+   *
+   * @param schema the layout of the text, as the loader reads it
+   * @param settings to write out
+   * @param content which keys to write
+   * @param withDescriptions true to write descriptions as comments
+   * @param withDefaultsInDescriptions true to give the defaults in the descriptions; only with the descriptions
+   * @param file the file the text is for
+   * @param oneFile true to write every nested settings inline
+   * @param yaml to write into
+   * @param withHeader true to start with the header line, false for the keys only
+   */
+  private SettingsYamlWriter(
+      SettingsSchema schema,
+      Object settings,
+      SettingsFileContentType content,
+      boolean withDescriptions,
+      boolean withDefaultsInDescriptions,
+      Path file,
+      boolean oneFile,
+      SimpleYamlWriter yaml,
+      boolean withHeader) {
     this.schema = schema;
     this.content = content;
     this.withDescriptions = withDescriptions;
     this.withDefaultsInDescriptions = withDefaultsInDescriptions;
     this.file = file;
+    this.oneFile = oneFile;
+    this.yaml = yaml;
     var sections = schema.getSectionSettingsOf(settings);
     var sectionKeys = schema.getSectionKeys().stream().filter(sections::containsKey).collect(Collectors.toList());
     /* the keys and values at the top level are read from the settings themselves when they fill no section, otherwise
@@ -621,10 +749,12 @@ public final class SettingsYamlWriter {
     var topLevelKeySettings = nestedSettingsWrittenInline ? nestedSettings.get(0) : topLevelSettings;
     var topLevelKeyDefaults = !nestedSettingsWrittenInline || defaults == null ? topLevelDefaults :
         schema.getNestedSettingsTakingTopLevelKeysOf(defaults).get(0);
-    if (withDescriptions) {
-      yaml.addComment(HEADER_DESCRIPTION);
+    if (withHeader) {
+      if (withDescriptions) {
+        yaml.addComment(HEADER_DESCRIPTION);
+      }
+      yaml.addEntry(schema.getHeader().key(), String.valueOf(schema.getHeader().version()));
     }
-    yaml.addEntry(schema.getHeader().key(), String.valueOf(schema.getHeader().version()));
     for (var topLevelValue : index.getTopLevelValues()) {
       var text = readTopLevelValueText(topLevelSettings, topLevelIndex, topLevelValue.key());
       if (text != null || (isEveryKeyWritten(defaults) && withDescriptions)) {

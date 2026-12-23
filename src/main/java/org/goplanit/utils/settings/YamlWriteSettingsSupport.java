@@ -75,7 +75,39 @@ public interface YamlWriteSettingsSupport {
       SettingsFileContentType content,
       boolean withDescriptions,
       boolean withDefaultsInDescriptions) throws IOException {
-    new SettingsYamlWriter(getSettingsSchema(), this, content, withDescriptions, withDefaultsInDescriptions, file)
-        .write();
+    writeToYamlFile(file, content, withDescriptions, withDefaultsInDescriptions, false);
+  }
+
+  /**
+   * Write these settings to a settings file, as {@link #writeToYamlFile(Path, SettingsFileContentType, boolean,
+   * boolean)} does, as one file when asked for: no key names another file, every nested settings is written under its
+   * key with the keys a file of its own would hold, as the full defaults files shipped with each converter are, such as
+   * <pre>
+   * planitActivitySimReaderSettings: 1
+   * inputSource: ...
+   * network:
+   *   # The settings of the PLANit network reader: ...
+   *   syncXmlIdsToIds: false
+   * </pre>
+   *
+   * @param file to write
+   * @param content which keys to write
+   * @param withDescriptions true to write the description of each section and key, and a heading per level, as
+   *     comments; false for no comment at all
+   * @param withDefaultsInDescriptions true to give the defaults in the descriptions; only with the descriptions
+   * @param oneFile true to write one file, false to write nested settings not sharing the values at the top level to
+   *     files of their own next to it
+   * @throws IOException when the file cannot be written
+   * @throws IllegalStateException as one file, when nested settings filling a section differ at the top level, so one
+   *     file cannot hold them
+   */
+  public default void writeToYamlFile(
+      Path file,
+      SettingsFileContentType content,
+      boolean withDescriptions,
+      boolean withDefaultsInDescriptions,
+      boolean oneFile) throws IOException {
+    new SettingsYamlWriter(getSettingsSchema(), this, content, withDescriptions, withDefaultsInDescriptions, file,
+        oneFile).write();
   }
 }

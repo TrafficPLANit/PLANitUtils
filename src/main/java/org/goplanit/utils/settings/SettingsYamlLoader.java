@@ -453,7 +453,7 @@ public final class SettingsYamlLoader {
    * @param settings to apply it to
    * @param settingsBySectionKey the settings each top level section fills, empty when the settings fill no section
    * @param ofNestedSettings true when the top level is that of the file of nested settings, or keys given inline for
-   *     nested settings filling no section, false for a source given
+   *     nested settings filling no section or giving a schema of another header, false for a source given
    */
   private void applyTopLevel(SettingsSource source, Map<String, Object> topLevel, Object settings,
       Map<String, Object> settingsBySectionKey, boolean ofNestedSettings) {
@@ -620,9 +620,11 @@ public final class SettingsYamlLoader {
   }
 
   /**
-   * Fill nested settings from keys given inline, as their section in a file of their own fills them, nested sections
-   * included, so a key the section does not hold, a key of their top level among them, is a problem at its path; nested
-   * settings filling no section take the keys of their file, as at its top level
+   * Fill nested settings from keys given inline. Nested settings read with this schema that fill a section take the
+   * keys of their section, nested sections included, as the settings holding them give the keys at the top level, so a
+   * key the section does not hold, a key of the top level among them, is a problem at its path. Other nested settings,
+   * those filling no section and those giving a schema of another header, take the keys of a file of their own below
+   * its header, its top level and sections, as nothing else gives the keys at their top level
    *
    * @param getter of the nested settings
    * @param keys given inline
@@ -638,7 +640,7 @@ public final class SettingsYamlLoader {
     }
     var nestedSchema = schema.getSchemaOfNestedSettings(nestedSettings);
     var nestedLoader = loaderOfSchema(nestedSchema);
-    if (nestedSchema.findSectionKeyOf(nestedSettings.getClass()) != null) {
+    if (nestedSchema == schema && nestedSchema.findSectionKeyOf(nestedSettings.getClass()) != null) {
       nestedLoader.applySection(keys, nestedSettings, keyPath, source);
     } else {
       nestedLoader.applyTopLevel(source, keys, nestedSettings, nestedSchema.getSectionSettingsOf(nestedSettings), true);

@@ -135,6 +135,25 @@ public class SettingsYamlLoaderNestedSettingsTest extends SettingsTestFixtures {
   }
 
   /**
+   * Nested settings giving a schema of another header that fill a section of it take keys given inline as a file of
+   * their own holds them below its header: the keys at its top level, and its section, as nothing else gives the keys
+   * at their top level. A key of the section at the top level of the inline keys is a problem of that key, as a key
+   * unknown at the top level of keys given inline for flat nested settings is
+   */
+  @Test
+  public void testNestedSettingsOfAnotherHeaderFillingASectionFromInlineKeys() throws IOException {
+    var holder = createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderOfSectionSettings.class,
+        flatFile("run/holder.yaml", "network:\n  range: {min: 1, max: 5}\n  network:\n    name: inline\n"));
+    assertEquals(new TestRange(1, 5), holder.getNetwork().getRange());
+    assertEquals("inline", holder.getNetwork().getName());
+
+    var holderFile = flatFile("run/misplaced.yaml", "network:\n  name: inline\n");
+    var problem = SettingsYamlAssertionUtils.assertThrowsOneSettingsProblem(SettingsProblemKind.UNKNOWN_KEY,
+        () -> createFromSources(FLAT_TEST_SCHEMA, TestFlatHolderOfSectionSettings.class, holderFile));
+    assertEquals("name", problem.getSubject());
+  }
+
+  /**
    * A file of nested settings of another header, headed as the file naming it, is one problem, found in that file, as
    * a file of any other header is
    */
